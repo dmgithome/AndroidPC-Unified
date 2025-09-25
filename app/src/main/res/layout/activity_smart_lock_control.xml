@@ -1,0 +1,852 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/uiv2_spacing_16">
+
+        <TextView
+            android:id="@+id/tv_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/smart_lock_control_title"
+            android:textSize="@dimen/uiv2_title_medium"
+            android:textStyle="bold" />
+
+        
+
+        <!-- 全局状态 + 设置入口 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_16"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/tvStatus"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/mqtt_disconnected" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOpenMqttSettings"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/open_mqtt_settings" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/uiv2_stroke_1"
+            android:layout_marginTop="@dimen/uiv2_spacing_16"
+            android:background="@color/uiv2_outline" />
+
+        <!-- 网关ID -->
+        <EditText
+            android:id="@+id/editGatewayId"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_16"
+            android:hint="@string/hint_gateway_id"
+            android:inputType="text" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_16"
+            android:text="@string/gateway_commands" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="@dimen/uiv2_spacing_8">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnGatewayInfo"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/cmd_gateway_info" />
+
+            <View
+                android:layout_width="@dimen/uiv2_spacing_8"
+                android:layout_height="@dimen/uiv2_stroke_1" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnConfigGateway"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/cmd_config_gateway" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="@dimen/uiv2_spacing_8"
+            android:gravity="center_vertical">
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchReset"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/reset_flag_label"
+                android:checked="false" />
+
+            <View
+                android:layout_width="@dimen/uiv2_spacing_16"
+                android:layout_height="@dimen/uiv2_stroke_1" />
+
+            <!-- CleanSession 改为全局设置，此处移除 -->
+
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAddLock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_8"
+            android:text="@string/cmd_add_lock" />
+
+        <!-- 门锁命令 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_16"
+            android:text="@string/lock_commands" />
+
+        <!-- 锁ID输入 -->
+        <EditText
+            android:id="@+id/editLockId"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_8"
+            android:hint="@string/hint_lock_id"
+            android:inputType="text" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_8"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnLockInfo"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/cmd_lock_info" />
+        </LinearLayout>
+
+        <!-- 锁状态展示 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_16"
+            android:text="@string/lock_status_title" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/uiv2_spacing_8"
+            android:background="@color/uiv2_background">
+            <TextView android:id="@+id/tvBattery"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_battery"/>
+            <TextView android:id="@+id/tvLockState"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_state"/>
+            <TextView android:id="@+id/tvOpenState"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_open_state"/>
+            <TextView android:id="@+id/tvHoldOpen"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_hold_open"/>
+            <TextView android:id="@+id/tvDelayTime"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_delay_time"/>
+            <TextView android:id="@+id/tvRecordPush"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_record_push"/>
+            <TextView android:id="@+id/tvMagneticPush"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_magnetic_push"/>
+            <TextView android:id="@+id/tvInvalidPush"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_invalid_push"/>
+            <TextView android:id="@+id/tvRecordNumber"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_record_number"/>
+            <TextView android:id="@+id/tvMaxRecordNumber"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_max_record_number"/>
+            <TextView android:id="@+id/tvAuthCardCount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_auth_card"/>
+            <TextView android:id="@+id/tvAuthPasswordCount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_auth_password"/>
+            <TextView android:id="@+id/tvAuthFingerCount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_auth_finger"/>
+            <TextView android:id="@+id/tvMaxAuthCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_max_auth_card"/>
+            <TextView android:id="@+id/tvMaxAuthPassword"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_max_auth_password"/>
+            <TextView android:id="@+id/tvMaxAuthFinger"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_max_auth_finger"/>
+            <TextView android:id="@+id/tvType"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_type"/>
+            <TextView android:id="@+id/tvHardVer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_hardver"/>
+            <TextView android:id="@+id/tvVersion"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_version"/>
+            <TextView android:id="@+id/tvCustomerId"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_status_customer_id"/>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRefreshLockInfo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/uiv2_spacing_8"
+                android:text="@string/cmd_lock_info_refresh" />
+        </LinearLayout>
+
+        <!-- 门锁控制（configLock） -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_16"
+            android:text="@string/lock_control_title" />
+
+        <!-- 动作快捷键 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="@dimen/uiv2_spacing_8">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOpenLock"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/btn_open_lock" />
+            <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCloseLock"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/btn_close_lock" />
+        </LinearLayout>
+
+        <!-- 常开/拒拷/推送开关 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="@dimen/uiv2_spacing_8">
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchHoldOpen"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/switch_hold_open" />
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchRefuseCopy"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/switch_refuse_copy" />
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchRecordPush"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/switch_record_push" />
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchMagneticPush"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/switch_magnetic_push" />
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchInvalidPush"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/switch_invalid_push" />
+        </LinearLayout>
+
+        <!-- 延时(1~14s) -->
+        <TextView
+            android:id="@+id/tvDelayTimeValue"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_8"
+            android:text="@string/label_delay_time_value_default" />
+        <SeekBar
+            android:id="@+id/seekDelayTime"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="13"
+            android:progress="3" />
+
+        <!-- 自定义动作输入（可选） -->
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_8"
+            android:hint="@string/hint_action"
+            style="@style/Widget.Material3.TextInputLayout.FilledBox.ExposedDropdownMenu">
+            <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                android:id="@+id/editAction"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:simpleItems="@array/smartlock_actions" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnConfigLock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_8"
+            android:text="@string/cmd_config_lock" />
+
+        <!-- 授权管理：卡授权 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_16"
+            android:text="@string/auth_card_title" />
+        <EditText
+            android:id="@+id/etCardcodesHex"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/hint_cardcodes_hex"
+            android:inputType="text"
+            android:enabled="false" />
+
+        <!-- 构造单条卡授权项目 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="@dimen/spacing_small"
+            android:padding="@dimen/uiv2_spacing_8"
+            android:background="@color/uiv2_background">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/auth_card_op" />
+            <RadioGroup
+                android:id="@+id/rgCardOp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <RadioButton android:id="@+id/rbCardOpAdd" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/auth_card_op_add" android:checked="true" />
+                <RadioButton android:id="@+id/rbCardOpDelete" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/auth_card_op_delete" />
+            </RadioGroup>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/auth_card_type" />
+            <RadioGroup
+                android:id="@+id/rgCardType"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <RadioButton android:id="@+id/rbCardTypeNfc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/auth_card_type_nfc" android:checked="true" />
+                <RadioButton android:id="@+id/rbCardTypeId" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/auth_card_type_id" />
+            </RadioGroup>
+
+            <EditText
+                android:id="@+id/etCardNo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/auth_card_no_hint"
+                android:inputType="text|textNoSuggestions" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/auth_count_title" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchCardCountUnlimited"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/auth_count_unlimited" />
+                <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+                <EditText
+                    android:id="@+id/etCardCount"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="@string/auth_count_value_hint"
+                    android:inputType="number" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchStartImmediate"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/auth_time_start_immediate"
+                    android:checked="true" />
+                <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+                <EditText
+                    android:id="@+id/etStartTs"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="@string/auth_time_start_hint"
+                    android:enabled="false"
+                    android:inputType="number" />
+                <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickStartTime"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/common_choose" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchEndForever"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/auth_time_end_forever"
+                    android:checked="true" />
+                <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+                <EditText
+                    android:id="@+id/etEndTs"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="@string/auth_time_end_hint"
+                    android:enabled="false"
+                    android:inputType="number" />
+                <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickEndTime"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/common_choose" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="@dimen/uiv2_spacing_8">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAddCardItem"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/btn_add_card_item" />
+                <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnClearCardItems"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/btn_clear_card_items" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvCardItems"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/tv_card_items_empty" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="@dimen/spacing_small"
+            android:gravity="center_vertical">
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchClearAllCard"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/switch_clear_all_card" />
+            <View android:layout_width="@dimen/uiv2_spacing_16" android:layout_height="@dimen/uiv2_stroke_1" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAuthCard"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/cmd_auth_card" />
+        </LinearLayout>
+
+        <!-- 授权管理：密码授权 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_16"
+            android:text="@string/auth_password_title" />
+        <EditText
+            android:id="@+id/etPasswordsHex"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/hint_passwords_hex"
+            android:inputType="text"
+            android:enabled="false" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="@dimen/spacing_small"
+            android:padding="@dimen/uiv2_spacing_8"
+            android:background="@color/uiv2_background">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/auth_pwd_op" />
+            <RadioGroup
+                android:id="@+id/rgPwdOp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <RadioButton android:id="@+id/rbPwdOpAdd" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/auth_pwd_op_add" android:checked="true" />
+                <RadioButton android:id="@+id/rbPwdOpDelete" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/auth_pwd_op_delete" />
+            </RadioGroup>
+
+            <EditText
+                android:id="@+id/etPwd16"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/auth_pwd_value_hint"
+                android:inputType="text|textNoSuggestions" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/auth_count_title" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchPwdCountUnlimited"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/auth_count_unlimited" />
+                <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+                <EditText
+                    android:id="@+id/etPwdCount"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="@string/auth_count_value_hint"
+                    android:inputType="number" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchPwdStartImmediate"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/auth_time_start_immediate"
+                    android:checked="true" />
+                <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+                <EditText
+                    android:id="@+id/etPwdStartTs"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="@string/auth_time_start_hint"
+                    android:enabled="false"
+                    android:inputType="number" />
+                <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickPwdStartTime"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/common_choose" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchPwdEndForever"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/auth_time_end_forever"
+                    android:checked="true" />
+                <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+                <EditText
+                    android:id="@+id/etPwdEndTs"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="@string/auth_time_end_hint"
+                    android:enabled="false"
+                    android:inputType="number" />
+                <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickPwdEndTime"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/common_choose" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="@dimen/uiv2_spacing_8">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAddPwdItem"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/btn_add_pwd_item" />
+                <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnClearPwdItems"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/btn_clear_pwd_items" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvPwdItems"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/tv_pwd_items_empty" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="@dimen/spacing_small"
+            android:gravity="center_vertical">
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchClearAllPassword"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/switch_clear_all_password" />
+            <View android:layout_width="@dimen/uiv2_spacing_16" android:layout_height="@dimen/uiv2_stroke_1" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAuthPassword"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/cmd_auth_password" />
+        </LinearLayout>
+
+        <!-- 清空授权（通用） -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_16"
+            android:text="@string/clear_auth_title" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="@string/hint_auth_type"
+                style="@style/Widget.Material3.TextInputLayout.FilledBox.ExposedDropdownMenu">
+
+                <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                    android:id="@+id/etAuthType"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="none"
+                    app:simpleItems="@array/clear_auth_type_items" />
+            </com.google.android.material.textfield.TextInputLayout>
+            <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnClearAuth"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/cmd_clear_auth" />
+        </LinearLayout>
+
+        <!-- 读取门锁记录 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_16"
+            android:text="@string/read_record_title" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnReadRecordOnce"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/cmd_read_record_once" />
+            <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnReadRecordAll"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/cmd_read_record_all" />
+            <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnStopReadRecord"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/cmd_stop_read_record" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/tvRecordProgress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/read_record_progress_default" />
+        <TextView
+            android:id="@+id/tvRecordsHex"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/uiv2_background"
+            android:minHeight="@dimen/card_height_small"
+            android:padding="@dimen/uiv2_spacing_8"
+            android:textSize="@dimen/uiv2_body_14" />
+        <TextView
+            android:id="@+id/tvRecordsMapped"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_small"
+            android:background="@color/uiv2_primaryContainer"
+            android:minHeight="@dimen/card_height_small"
+            android:padding="@dimen/uiv2_spacing_8"
+            android:textSize="@dimen/uiv2_body_14" />
+
+        <!-- 指纹管理 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_16"
+            android:text="@string/finger_title" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCollectFinger"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/cmd_collect_finger" />
+        <TextView
+            android:id="@+id/tvFingerStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/finger_status_default" />
+        <EditText
+            android:id="@+id/etFeatureHex"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/hint_feature_hex"
+            android:inputType="text|textNoSuggestions"
+            android:minLines="2" />
+        <EditText
+            android:id="@+id/etAuthInfoHex"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/hint_auth_info_hex"
+            android:inputType="text" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="@dimen/spacing_small">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAuthFinger"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/cmd_auth_finger" />
+            <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+            <EditText
+                android:id="@+id/etFingerUserHex"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="@string/hint_finger_user_hex"
+                android:inputType="text" />
+            <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDelFinger"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/cmd_del_finger" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_16"
+            android:text="@string/message_log_title" />
+
+        <TextView
+            android:id="@+id/tvLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_8"
+            android:background="@color/uiv2_background"
+            android:minHeight="@dimen/uiv2_block_height_120"
+            android:padding="@dimen/uiv2_spacing_8"
+            android:textColor="@color/text_primary"
+            android:textSize="@dimen/uiv2_body_14" />
+
+    </LinearLayout>
+</ScrollView>

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/splash_background"
+    tools:context=".login.SplashLoginActivity">
+
+    <!-- 应用Logo和标题 -->
+    <androidx.cardview.widget.CardView
+        android:id="@+id/card_logo"
+        android:layout_width="@dimen/logo_size_large"
+        android:layout_height="@dimen/logo_size_large"
+        android:layout_marginTop="@dimen/splash_margin_top_100"
+        app:cardCornerRadius="@dimen/logo_radius_large"
+        app:cardElevation="@dimen/uiv2_card_elevation_2"
+        app:cardBackgroundColor="@color/background_card"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <ImageView
+            android:id="@+id/iv_logo"
+            android:layout_width="@dimen/logo_size"
+            android:layout_height="@dimen/logo_size"
+            android:layout_gravity="center"
+            android:src="@android:drawable/sym_def_app_icon"
+            android:contentDescription="应用Logo" />
+
+    </androidx.cardview.widget.CardView>
+
+    <!-- 应用名称 -->
+    <TextView
+        android:id="@+id/tv_app_name"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/uiv2_spacing_24"
+        android:text="@string/app_name"
+        android:textColor="@color/text_inverse"
+        android:textSize="@dimen/uiv2_display_32"
+        android:textStyle="bold"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/card_logo" />
+
+    <!-- 应用版本 -->
+    <TextView
+        android:id="@+id/tv_version"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/uiv2_spacing_8"
+        android:textColor="@color/text_inverse"
+        android:textSize="@dimen/uiv2_body_14"
+        android:text="@string/version_info"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/tv_app_name" />
+
+    <!-- 加载进度指示器 -->
+    <LinearLayout
+        android:id="@+id/ll_loading"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/splash_bottom_margin_80"
+        android:gravity="center"
+        android:orientation="vertical"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <ProgressBar
+            android:id="@+id/progress_bar"
+            android:layout_width="@dimen/progress_48"
+            android:layout_height="@dimen/progress_48"
+            android:indeterminateTint="@color/text_inverse" />
+
+        <TextView
+            android:id="@+id/tv_loading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_16"
+            android:text="@string/common_loading"
+            android:textColor="@color/text_inverse"
+            android:textSize="@dimen/uiv2_body_16" />
+
+  
+    </LinearLayout>
+
+    <!-- 版权信息 -->
+    <TextView
+        android:id="@+id/tv_copyright"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/uiv2_spacing_16"
+        android:text="@string/copyright"
+        android:textColor="@color/text_inverse"
+        android:textSize="@dimen/uiv2_body_14"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/uiv2_background">
+
+    <!-- 扫码器状态卡片 -->
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="@dimen/uiv2_spacing_16"
+        app:cardCornerRadius="@dimen/uiv2_corner_12"
+        app:cardElevation="@dimen/uiv2_card_elevation_2"
+        app:cardBackgroundColor="@color/uiv2_surface">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/uiv2_spacing_16">
+
+            <!-- 状态标题 -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/scanner_status_title"
+                android:textSize="@dimen/uiv2_title_medium"
+                android:textColor="@color/uiv2_onSurface"
+                android:textStyle="bold" />
+
+            <!-- 状态显示 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="@dimen/uiv2_spacing_8"
+                android:gravity="center_vertical">
+
+                <!-- 状态指示器 -->
+                <View
+                    android:id="@+id/v_status_indicator"
+                    android:layout_width="@dimen/uiv2_indicator_12"
+                    android:layout_height="@dimen/uiv2_indicator_12"
+                    android:background="@drawable/circle_background"
+                    android:backgroundTint="@color/status_offline" />
+
+                <!-- 状态文本 -->
+                <TextView
+                    android:id="@+id/tv_scanner_status"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="@dimen/uiv2_spacing_16"
+                    android:text="@string/scanner_initializing"
+                    android:textSize="@dimen/uiv2_body_14"
+                    android:textColor="@color/uiv2_onSurface" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- 扫码结果显示 -->
+<com.google.android.material.textfield.TextInputLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="@dimen/uiv2_spacing_16"
+        android:hint="@string/scanner_result_hint"
+        style="@style/Widget.AndroidPCV2.TextInputLayout.Filled">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/et_scan_result"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLines="4"
+            android:scrollbars="vertical"
+            android:textSize="@dimen/uiv2_body_14" />
+
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <!-- 扫码统计 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_margin="@dimen/uiv2_spacing_16">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/scanner_count_label"
+            android:textSize="@dimen/uiv2_body_14"
+            android:textColor="@color/text_secondary" />
+
+        <TextView
+            android:id="@+id/tv_scan_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textSize="@dimen/uiv2_body_14"
+            android:textColor="@color/text_primary"
+            android:textStyle="bold" />
+
+    </LinearLayout>
+
+    <!-- 按钮区域 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_margin="@dimen/uiv2_spacing_16">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_copy"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="@dimen/uiv2_spacing_8"
+            android:text="@string/common_copy"
+            android:textSize="@dimen/uiv2_body_14"
+            style="@style/Widget.AndroidPCV2.Button.Primary" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_restart"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="@dimen/uiv2_spacing_8"
+            android:text="@string/common_restart"
+            android:textSize="@dimen/uiv2_body_14"
+            style="@style/Widget.AndroidPCV2.Button.Primary" />
+
+    </LinearLayout>
+
+<com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_device_info"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="@dimen/uiv2_spacing_16"
+        android:text="@string/scanner_device_info"
+        android:textSize="@dimen/uiv2_body_14"
+        style="@style/Widget.AndroidPCV2.Button.Tonal" />
+
+    <!-- 历史记录标题 -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/scanner_history_title"
+        android:textSize="@dimen/uiv2_title_medium"
+        android:textColor="@color/uiv2_onSurface"
+        android:layout_margin="@dimen/uiv2_spacing_16"
+        android:textStyle="bold" />
+
+    <!-- 历史记录列表 -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rv_scan_history"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_margin="@dimen/uiv2_spacing_16"
+        android:background="@android:color/transparent"
+        android:overScrollMode="never" />
+
+</LinearLayout>

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory android:title="系统">
+        <Preference
+            android:key="open_system_settings"
+            android:title="系统设置（无弹窗）"
+            android:summary="编辑系统显示名称" />
+        <Preference
+            android:title="版本"
+            android:summary="@string/app_version"
+            android:enabled="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="报警与提醒">
+        <SwitchPreferenceCompat
+            android:key="sound_enabled"
+            android:title="声音提醒"
+            android:defaultValue="true" />
+        <SeekBarPreference
+            android:key="sound_volume"
+            android:title="音量"
+            android:defaultValue="80" />
+        <SwitchPreferenceCompat
+            android:key="continuous_sound"
+            android:title="持续心跳声音"
+            android:defaultValue="true" />
+        <SwitchPreferenceCompat
+            android:key="banner_enabled"
+            android:title="显示横幅"
+            android:defaultValue="true" />
+        <Preference
+            android:key="open_alert_thresholds"
+            android:title="阈值设置（无弹窗）"
+            android:summary="离线报警延时、保留天数" />
+        <Preference
+            android:key="unmute_current_event"
+            android:title="恢复本次提醒" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="智能锁">
+        <!-- IDs 改到无弹窗设置页 -->
+        <Preference
+            android:key="open_smartlock_thresholds"
+            android:title="离线阈值设置（无弹窗）"
+            android:summary="网关离线阈值、查询间隔、离线宽限" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="RFID">
+        <Preference
+            android:key="open_rfid_thresholds"
+            android:title="心跳设置（无弹窗）"
+            android:summary="RFID 心跳间隔(秒)" />
+        <Preference
+            android:key="open_rfid_settings"
+            android:title="RFID 详细设置"
+            android:summary="打开 RFID 门禁设置页" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="MQTT">
+        <Preference
+            android:key="open_mqtt_settings_nodialog"
+            android:title="MQTT 配置（无弹窗）"
+            android:summary="Broker、用户名/密码、ClientId" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="网络">
+        <Preference
+            android:key="open_network_settings"
+            android:title="@string/settings_network"
+            android:summary="打开网络配置页" />
+    </PreferenceCategory>
+
+</PreferenceScreen>

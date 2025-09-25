@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/uiv2_spacing_16">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/offline_logs"
+            android:textStyle="bold"
+            android:textSize="@dimen/uiv2_title_large"
+            android:layout_marginBottom="@dimen/uiv2_spacing_16"/>
+
+        <!-- 报警设置 -->
+        <androidx.cardview.widget.CardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/uiv2_spacing_16"
+            app:cardCornerRadius="@dimen/uiv2_corner_12"
+            app:cardElevation="@dimen/uiv2_card_elevation_2">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="@dimen/uiv2_spacing_16"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/offline_alarm_settings"
+                    android:textStyle="bold"
+                    android:textSize="@dimen/uiv2_title_medium"
+                    android:layout_marginBottom="@dimen/uiv2_spacing_8"/>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/offline_sound_alert" android:textSize="@dimen/uiv2_title_medium"/>
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_sound" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="@dimen/uiv2_spacing_8">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_volume" android:textSize="@dimen/uiv2_title_medium"/>
+                    <SeekBar android:id="@+id/sb_volume" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:max="100"/>
+                    <TextView android:id="@+id/tv_volume" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_volume_percent_default" android:textSize="@dimen/uiv2_body_16" android:layout_marginStart="@dimen/uiv2_spacing_8"/>
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="@dimen/uiv2_spacing_8">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/offline_continuous_heartbeat" android:textSize="@dimen/uiv2_title_medium"/>
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_continuous" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="@dimen/uiv2_spacing_8">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/offline_show_banner" android:textSize="@dimen/uiv2_title_medium"/>
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_banner" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="@dimen/uiv2_spacing_8">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_days_to_keep" android:textSize="@dimen/uiv2_title_medium"/>
+                    <EditText android:id="@+id/et_days" android:layout_width="0dp" android:layout_height="wrap_content" android:minHeight="@dimen/uiv2_control_56" android:layout_weight="1" android:inputType="number" android:hint="@string/offline_days_hint" android:textSize="@dimen/uiv2_body_16"/>
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="@dimen/uiv2_spacing_8">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_threshold_seconds" android:textStyle="bold" android:textSize="@dimen/uiv2_title_medium"/>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_gateway_offline" android:textSize="@dimen/uiv2_body_16"/>
+                    <EditText android:id="@+id/et_gw_offline_sec" android:layout_width="0dp" android:layout_height="wrap_content" android:minHeight="@dimen/uiv2_control_56" android:layout_weight="1" android:inputType="number" android:hint="@string/offline_hint_sec_60" android:textSize="@dimen/uiv2_body_16"/>
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="@dimen/spacing_small">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_lock_query_interval" android:textSize="@dimen/uiv2_body_16"/>
+                        <EditText android:id="@+id/et_lock_query_sec" android:layout_width="0dp" android:layout_height="wrap_content" android:minHeight="@dimen/uiv2_control_56" android:layout_weight="1" android:inputType="number" android:hint="@string/offline_hint_sec_60" android:textSize="@dimen/uiv2_body_16"/>
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="@dimen/spacing_small">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_lock_grace" android:textSize="@dimen/uiv2_body_16"/>
+                        <EditText android:id="@+id/et_lock_grace_sec" android:layout_width="0dp" android:layout_height="wrap_content" android:minHeight="@dimen/uiv2_control_56" android:layout_weight="1" android:inputType="number" android:hint="@string/offline_hint_sec_10" android:textSize="@dimen/uiv2_body_16"/>
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="@dimen/spacing_small">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/label_offline_alert_delay_sec" android:textSize="@dimen/uiv2_body_16"/>
+                        <EditText android:id="@+id/et_alert_delay_sec" android:layout_width="0dp" android:layout_height="wrap_content" android:minHeight="@dimen/uiv2_control_56" android:layout_weight="1" android:inputType="number" android:hint="@string/offline_hint_sec_10" android:textSize="@dimen/uiv2_body_16"/>
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="@dimen/spacing_small">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/label_rfid_heartbeat_interval_sec" android:textSize="@dimen/uiv2_body_16"/>
+                        <EditText android:id="@+id/et_rfid_heartbeat_sec" android:layout_width="0dp" android:layout_height="wrap_content" android:minHeight="@dimen/uiv2_control_56" android:layout_weight="1" android:inputType="number" android:hint="@string/offline_hint_sec_60" android:textSize="@dimen/uiv2_body_16"/>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="@dimen/uiv2_spacing_16">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btn_save_alert" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/offline_save_settings" style="@style/Widget.AndroidPCV2.Button.Primary"/>
+                    <Space android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="wrap_content" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btn_unmute_alert" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/offline_unmute_alert" style="@style/Widget.AndroidPCV2.Button.Tonal"/>
+                </LinearLayout>
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+
+        <androidx.cardview.widget.CardView
+            android:id="@+id/card_gateway"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/uiv2_spacing_16">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="@dimen/uiv2_spacing_16"
+                android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_section_gateway" android:textStyle="bold" android:textSize="@dimen/uiv2_title_medium"/>
+                <TextView android:id="@+id/tv_gateway_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/status_placeholder_label" android:textSize="@dimen/uiv2_title_medium"/>
+                <TextView android:id="@+id/tv_gateway_offline_count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_count_placeholder_label" android:textSize="@dimen/uiv2_body_16"/>
+                <TextView android:id="@+id/tv_gateway_summary" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/status_placeholder" android:textSize="@dimen/uiv2_body_16"/>
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+
+        <androidx.cardview.widget.CardView
+            android:id="@+id/card_lock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/uiv2_spacing_16">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="@dimen/uiv2_spacing_16"
+                android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_section_lock" android:textStyle="bold" android:textSize="@dimen/uiv2_title_medium"/>
+                <TextView android:id="@+id/tv_lock_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/status_placeholder_label" android:textSize="@dimen/uiv2_title_medium"/>
+                <TextView android:id="@+id/tv_lock_offline_count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_count_placeholder_label" android:textSize="@dimen/uiv2_body_16"/>
+                <TextView android:id="@+id/tv_lock_summary" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/status_placeholder" android:textSize="@dimen/uiv2_body_16"/>
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+
+        <androidx.cardview.widget.CardView
+            android:id="@+id/card_mqtt"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/uiv2_spacing_16">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="@dimen/uiv2_spacing_16"
+                android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_section_mqtt" android:textStyle="bold" android:textSize="@dimen/uiv2_title_medium"/>
+                <TextView android:id="@+id/tv_mqtt_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/status_placeholder_label" android:textSize="@dimen/uiv2_title_medium"/>
+                <TextView android:id="@+id/tv_mqtt_offline_count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_count_placeholder_label" android:textSize="@dimen/uiv2_body_16"/>
+                <TextView android:id="@+id/tv_mqtt_summary" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/status_placeholder" android:textSize="@dimen/uiv2_body_16"/>
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+
+        <androidx.cardview.widget.CardView
+            android:id="@+id/card_rfid"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/uiv2_spacing_16">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="@dimen/uiv2_spacing_16"
+                android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_section_rfid" android:textStyle="bold" android:textSize="@dimen/uiv2_title_medium"/>
+                <TextView android:id="@+id/tv_rfid_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/status_placeholder_label" android:textSize="@dimen/uiv2_title_medium"/>
+                <TextView android:id="@+id/tv_rfid_offline_count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_count_placeholder_label" android:textSize="@dimen/uiv2_body_16"/>
+                <TextView android:id="@+id/tv_rfid_summary" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/status_placeholder" android:textSize="@dimen/uiv2_body_16"/>
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+
+    </LinearLayout>
+</ScrollView>

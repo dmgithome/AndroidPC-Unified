@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- 基础权限 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    
+    <!-- 存储权限（按系统版本在运行时动态处理） -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    
+    <!-- 振动权限 -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    
+    <!-- 硬件权限 -->
+    <uses-feature android:name="android.hardware.usb.host" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    
+    <!-- 本应用不使用蓝牙，去除蓝牙权限声明 -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    
+    <!-- 系统工具权限 -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Android 14+：按前台服务类型声明对应的特殊权限，否则启动将抛出 SecurityException -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    
+    <!-- Android 13+ 通知运行时权限：用于前台服务常驻通知与业务通知 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    
+    <!-- 已移除 TTS 权限：不再需要修改音频设置 -->
+    
+    
+    
+    <!-- 网络权限（用于下载语音包） -->
+    
+    
+    
+    <!-- 支持屏幕方向 -->
+    <supports-screens
+        android:anyDensity="true"
+        android:largeScreens="true"
+        android:normalScreens="true"
+        android:resizeable="true"
+        android:smallScreens="true"
+        android:xlargeScreens="true" />
+
+    <application
+        android:name=".common.AndroidPCApplication"
+        android:allowBackup="true"
+        android:icon="@drawable/ic_launcher_custom_inset"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.AndroidPC"
+        tools:targetApi="31">
+        
+        <!-- RFID 后台前台化服务 -->
+        <service
+            android:name=".rfid.service.RfidMonitorService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync">
+        </service>
+
+        <!-- 开机自启接收器 -->
+        <receiver
+            android:name=".rfid.service.BootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="com.hzmct.androidpc.action.START_RFID_MONITOR" />
+                <action android:name="com.hzmct.androidpc.action.START_SMARTLOCK_GATEWAY" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 智能锁网关守护服务（前台） -->
+        <service
+            android:name=".smartlock.service.SmartLockGatewayService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <!-- 登录界面 -->
+        <activity
+            android:name=".login.SplashLoginActivity"
+            android:exported="true"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.Splash">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        
+        <activity
+            android:name=".login.LoginActivity"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.Login"
+            android:windowSoftInputMode="adjustResize" />
+        
+        <!-- 主界面 -->
+        <activity
+            android:name=".main.MainActivity"
+            android:exported="false"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.UIv2" />
+        
+          
+        <!-- 扫码器界面 -->
+        <activity
+            android:name=".scan.ScannerActivity"
+            android:exported="false"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.UIv2" />
+        
+        
+        
+        <!-- MQTT Client ID测试界面 -->
+        <activity
+            android:name=".test.MqttClientIdTestActivity"
+            android:exported="true"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.UIv2" />
+        
+        
+        
+        <!-- MQTT客户端界面 -->
+        <activity
+            android:name=".lock.ui.MqttClientActivity"
+            android:exported="false"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.UIv2" />
+
+        <!-- 离线日志页面 -->
+        <activity
+            android:name=".smartlock.ui.OfflineLogActivity"
+            android:exported="false"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.UIv2" />
+
+        <activity
+            android:name=".smartlock.ui.OfflineLogDetailActivity"
+            android:exported="false"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.UIv2" />
+
+        <!-- 智能锁具控制页面（网关连接 + 添加门锁） -->
+        <activity
+            android:name=".smartlock.ui.SmartLockControlActivity"
+            android:exported="false"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.UIv2" />
+        
+        <!-- 本地用户管理 -->
+        <activity
+            android:name=".user.ui.UserManagementActivity"
+            android:exported="false"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.UIv2" />
+        
+        
+        
+        <!-- 网络设置界面 -->
+        <activity
+            android:name=".settings.NetworkSettingsActivity"
+            android:exported="false"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.UIv2" />
+
+        <!-- 集中设置页 -->
+        <activity
+            android:name=".settings.SettingsActivity"
+            android:exported="false"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.UIv2" />
+        <activity
+            android:name=".settings.SettingsNoDialogActivity"
+            android:exported="false"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.UIv2" />
+
+        <!-- RFID 设置界面 -->
+        <activity
+            android:name=".rfid.settings.RfidSettingsActivity"
+            android:exported="false"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.UIv2" />
+
+        <!-- 异常记录列表 -->
+        <activity
+            android:name=".rfid.ui.AbnormalRecordListActivity"
+            android:exported="false"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.UIv2" />
+
+        <!-- 异常批次详情 -->
+        <activity
+            android:name=".rfid.ui.AbnormalBatchDetailActivity"
+            android:exported="false"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.UIv2" />
+        
+        
+    </application>
+
+</manifest>

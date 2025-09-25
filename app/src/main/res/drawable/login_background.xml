@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    
+    <!-- 登录页渐变背景 -->
+    <gradient
+        android:startColor="@color/background"
+        android:endColor="@color/background_surface"
+        android:angle="135" />
+    
+</shape>

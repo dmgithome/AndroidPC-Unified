@@ -1,0 +1,10 @@
+              <!-- 权限请求界面 -->
+        <activity
+            android:name=".serialport.permission.PermissionActivity"
+            android:exported="false"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC" />
+
+    </application>
+
+</manifest>

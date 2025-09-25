@@ -1,0 +1,309 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/uiv2_background">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/uiv2_spacing_16">
+
+        <!-- 欢迎标题移除 -->
+
+        <!-- 全局 MQTT 状态提示 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="@dimen/uiv2_spacing_8"
+            android:paddingBottom="@dimen/uiv2_spacing_8">
+            <!-- MQTT 状态行 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <TextView
+                    android:id="@+id/tv_mqtt_status"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/mqtt_disconnected"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="@dimen/uiv2_body_16" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_open_mqtt_settings"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/open_mqtt_settings" />
+            </LinearLayout>
+
+            <!-- 智能锁在线状态行 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="@dimen/uiv2_spacing_8">
+                <TextView
+                    android:id="@+id/tv_smart_lock_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/status_online_unknown"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="@dimen/uiv2_body_16" />
+            </LinearLayout>
+
+            <!-- 离线横幅提醒 -->
+            <LinearLayout
+                android:id="@+id/banner_offline"
+                android:visibility="gone"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="@android:color/holo_red_light"
+                android:padding="@dimen/uiv2_spacing_8"
+                android:layout_marginTop="@dimen/uiv2_spacing_8">
+                <TextView
+                    android:id="@+id/tv_offline_summary"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textColor="@android:color/white"
+                    android:text="@string/offline_alert" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_close_offline_banner"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/close_offline_banner"/>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 第一行：智能锁管理 + MQTT设置（两列） -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="@dimen/uiv2_spacing_16">
+
+            <androidx.cardview.widget.CardView
+                android:id="@+id/card_smart_lock"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/card_height_medium"
+                android:layout_weight="1"
+                app:cardCornerRadius="@dimen/uiv2_corner_12"
+                app:cardElevation="@dimen/uiv2_card_elevation_2"
+                android:foreground="?android:attr/selectableItemBackground"
+                android:clickable="true"
+                android:layout_marginEnd="@dimen/uiv2_spacing_16">
+
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:orientation="vertical"
+                        android:gravity="center"
+                        android:padding="@dimen/uiv2_spacing_16">
+
+                        <ImageView
+                            android:layout_width="@dimen/icon_xlarge"
+                            android:layout_height="@dimen/icon_xlarge"
+                            android:src="@drawable/ic_lock"
+                            app:tint="@color/primary"
+                            android:contentDescription="@string/smart_lock_management" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/spacing_medium"
+                            android:text="@string/smart_lock_management"
+                            android:textColor="@color/text_primary"
+                            android:textSize="@dimen/uiv2_title_medium"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                    <ImageView
+                        android:id="@+id/status_smart_lock"
+                        android:layout_width="@dimen/uiv2_icon_20"
+                        android:layout_height="@dimen/uiv2_icon_20"
+                        android:layout_alignParentEnd="true"
+                        android:layout_alignParentTop="true"
+                        android:layout_margin="@dimen/uiv2_spacing_8"
+                        android:src="@drawable/ic_status_dot"
+                        android:tint="@android:color/darker_gray" />
+                </RelativeLayout>
+
+            </androidx.cardview.widget.CardView>
+
+            <androidx.cardview.widget.CardView
+                android:id="@+id/card_mqtt_settings"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/card_height_medium"
+                android:layout_weight="1"
+                app:cardCornerRadius="@dimen/card_corner_radius"
+                app:cardElevation="@dimen/card_elevation"
+                android:foreground="?android:attr/selectableItemBackground"
+                android:clickable="true"
+                android:layout_marginStart="@dimen/spacing_medium">
+
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:orientation="vertical"
+                        android:gravity="center"
+                        android:padding="@dimen/spacing_large">
+
+                        <ImageView
+                            android:layout_width="@dimen/icon_xlarge"
+                            android:layout_height="@dimen/icon_xlarge"
+                            android:src="@drawable/ic_settings"
+                            app:tint="@color/primary"
+                            android:contentDescription="@string/mqtt_settings_label" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/uiv2_spacing_16"
+                            android:text="@string/mqtt_settings_label"
+                            android:textColor="@color/text_primary"
+                            android:textSize="@dimen/uiv2_title_medium"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                    <ImageView
+                        android:id="@+id/status_mqtt"
+                        android:layout_width="@dimen/uiv2_icon_20"
+                        android:layout_height="@dimen/uiv2_icon_20"
+                        android:layout_alignParentEnd="true"
+                        android:layout_alignParentTop="true"
+                        android:layout_margin="@dimen/uiv2_spacing_8"
+                        android:src="@drawable/ic_status_dot"
+                        android:tint="@android:color/darker_gray" />
+                </RelativeLayout>
+
+            </androidx.cardview.widget.CardView>
+
+        </LinearLayout>
+
+        <!-- 第二行：RFID门禁管理（改为与“异常取用记录卡片”同宽的单列满宽卡片） -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="@dimen/uiv2_spacing_16">
+
+            <androidx.cardview.widget.CardView
+                android:id="@+id/card_rfid_access"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/card_height_medium"
+                app:cardCornerRadius="@dimen/uiv2_corner_12"
+                app:cardElevation="@dimen/uiv2_card_elevation_2"
+                android:foreground="?android:attr/selectableItemBackground"
+                android:clickable="true">
+
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:orientation="vertical"
+                        android:gravity="center"
+                        android:padding="@dimen/uiv2_spacing_16">
+
+                        <ImageView
+                            android:layout_width="@dimen/icon_xlarge"
+                            android:layout_height="@dimen/icon_xlarge"
+                            android:src="@android:drawable/ic_menu_myplaces"
+                            app:tint="@color/primary"
+                            android:contentDescription="@string/rfid_access_management" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/uiv2_spacing_16"
+                            android:text="@string/rfid_access_management"
+                            android:textColor="@color/text_primary"
+                            android:textSize="@dimen/uiv2_title_medium"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tv_rfid_status"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/uiv2_spacing_8"
+                            android:text="@string/rfid_status_placeholder"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="@dimen/uiv2_body_14" />
+                    </LinearLayout>
+                    <ImageView
+                        android:id="@+id/status_rfid"
+                        android:layout_width="@dimen/uiv2_icon_20"
+                        android:layout_height="@dimen/uiv2_icon_20"
+                        android:layout_alignParentEnd="true"
+                        android:layout_alignParentTop="true"
+                        android:layout_margin="@dimen/uiv2_spacing_8"
+                        android:src="@drawable/ic_status_dot"
+                        android:tint="@android:color/darker_gray" />
+                </RelativeLayout>
+
+            </androidx.cardview.widget.CardView>
+
+            <!-- 扫码器卡片移除 -->
+
+        </LinearLayout>
+
+        <!-- 用户管理与离线日志卡片移除（作为底部导航页） -->
+
+        <!-- 异常取用记录卡片 -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/card_abnormal_records"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/card_height_medium"
+            app:cardCornerRadius="@dimen/uiv2_corner_12"
+            app:cardElevation="@dimen/uiv2_card_elevation_2"
+            android:foreground="?android:attr/selectableItemBackground"
+            android:clickable="true"
+            android:layout_marginBottom="@dimen/uiv2_spacing_16">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="@dimen/uiv2_spacing_16">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/abnormal_records_title"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/uiv2_title_medium"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_abnormal_unread"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/uiv2_spacing_8"
+                    android:text="@string/unread_count_placeholder"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="@dimen/uiv2_body_16" />
+
+            </LinearLayout>
+
+        </androidx.cardview.widget.CardView>
+
+        
+        <!-- 系统信息与功能说明卡片已移除 -->
+
+    </LinearLayout>
+
+</ScrollView>

@@ -1,0 +1,260 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/uiv2_background">
+
+    <!-- 连接状态栏 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:padding="@dimen/uiv2_spacing_16"
+        android:background="@color/uiv2_surface">
+        
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/mqtt_conn_status_label"
+            android:textSize="@dimen/uiv2_body_16"/>
+        
+        <TextView
+            android:id="@+id/tv_connection_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/mqtt_disconnected"
+            android:textColor="@android:color/holo_red_dark"
+            android:textSize="@dimen/uiv2_body_16"
+            android:textStyle="bold"/>
+        
+        <View
+            android:layout_width="0dp"
+            android:layout_height="@dimen/uiv2_stroke_1"
+            android:layout_weight="1"/>
+        
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_connect"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/uiv2_control_56"
+            android:text="@string/mqtt_connect"
+            android:textSize="@dimen/uiv2_body_14"
+            android:layout_marginEnd="@dimen/uiv2_spacing_8"
+            style="@style/Widget.AndroidPCV2.Button.Primary"/>
+        
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_disconnect"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/uiv2_control_56"
+            android:text="@string/mqtt_disconnect"
+            android:textSize="@dimen/uiv2_body_14"
+            android:enabled="false"
+            style="@style/Widget.AndroidPCV2.Button.Tonal"/>
+    </LinearLayout>
+
+    <!-- 连接配置区域 -->
+    <androidx.cardview.widget.CardView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="@dimen/uiv2_spacing_16"
+        app:cardCornerRadius="@dimen/uiv2_corner_12"
+        app:cardElevation="@dimen/uiv2_card_elevation_2">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/uiv2_spacing_16">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/mqtt_connection_config"
+                android:textSize="@dimen/uiv2_title_medium"
+                android:textStyle="bold"
+                android:textColor="@color/uiv2_onSurface"
+                android:layout_marginBottom="@dimen/uiv2_spacing_8"/>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="@dimen/uiv2_spacing_8">
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="@dimen/uiv2_spacing_8"
+                    android:hint="@string/mqtt_broker_hint"
+                    style="@style/Widget.AndroidPCV2.TextInputLayout.Filled"
+                    app:endIconMode="clear_text">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/edit_broker_url"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textUri"
+                        android:imeOptions="actionNext" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <Spinner
+                    android:id="@+id/spinner_qos"
+                    android:layout_width="@dimen/uiv2_spinner_short_80"
+                    android:layout_height="wrap_content"/>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="@dimen/uiv2_spacing_8">
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="@dimen/uiv2_spacing_8"
+                    android:hint="@string/mqtt_username_hint"
+                    style="@style/Widget.AndroidPCV2.TextInputLayout.Filled"
+                    app:endIconMode="clear_text">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/edit_username"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textEmailAddress|textNoSuggestions"
+                        android:autofillHints="username"
+                        android:imeOptions="actionNext" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="@string/mqtt_password_hint"
+                    style="@style/Widget.AndroidPCV2.TextInputLayout.Filled"
+                    app:endIconMode="password_toggle">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/edit_password"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textPassword"
+                        android:autofillHints="password"
+                        android:imeOptions="actionNext" />
+                </com.google.android.material.textfield.TextInputLayout>
+            </LinearLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/mqtt_client_id_hint"
+                style="@style/Widget.AndroidPCV2.TextInputLayout.Filled"
+                app:endIconMode="clear_text">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/edit_client_id"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="text|textNoSuggestions"
+                    android:imeOptions="actionDone" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+        </LinearLayout>
+
+    </androidx.cardview.widget.CardView>
+
+    <!-- 订阅管理区域 -->
+    <androidx.cardview.widget.CardView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="@dimen/uiv2_spacing_16"
+        app:cardCornerRadius="@dimen/uiv2_corner_12"
+        app:cardElevation="@dimen/uiv2_card_elevation_2">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/uiv2_spacing_16">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/mqtt_subscriptions"
+                android:textSize="@dimen/uiv2_title_medium"
+                android:textStyle="bold"
+                android:textColor="@color/uiv2_onSurface"
+                android:layout_marginBottom="@dimen/uiv2_spacing_8"/>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="@dimen/uiv2_spacing_8">
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="@dimen/uiv2_spacing_8"
+                    android:hint="@string/mqtt_input_topic_hint"
+                    style="@style/Widget.AndroidPCV2.TextInputLayout.Filled"
+                    app:endIconMode="clear_text">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/edit_subscribe_topic"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="text|textNoSuggestions"
+                        android:imeOptions="actionDone" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <Spinner
+                    android:id="@+id/spinner_subscribe_qos"
+                    android:layout_width="@dimen/uiv2_spinner_short_80"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="@dimen/uiv2_spacing_8"/>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_subscribe"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/uiv2_control_56"
+                    android:text="@string/mqtt_subscribe"
+                    android:textSize="@dimen/uiv2_body_14"/>
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/mqtt_subscribed_tips"
+                android:textSize="@dimen/uiv2_body_14"
+                android:textColor="@color/uiv2_onSurface"
+                android:layout_marginBottom="@dimen/uiv2_spacing_8"/>
+
+            <ListView
+                android:id="@+id/list_view_topics"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/uiv2_block_height_100"
+                android:divider="@drawable/divider_inset_1dp"
+                android:dividerHeight="@dimen/uiv2_stroke_1"/>
+
+            <TextView
+                android:id="@+id/tv_empty_topics"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/uiv2_block_height_100"
+                android:text="@string/mqtt_empty_topics"
+                android:textSize="@dimen/uiv2_body_14"
+                android:textColor="@color/uiv2_onSurface"
+                android:gravity="center"
+                android:visibility="gone"/>
+
+        </LinearLayout>
+
+    </androidx.cardview.widget.CardView>
+
+    <!-- 消息展示改为点击订阅弹窗，此处不再常驻消息区域 -->
+
+</LinearLayout>

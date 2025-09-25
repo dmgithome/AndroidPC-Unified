@@ -1,0 +1,436 @@
+<resources>
+    <string name="app_name">智慧门禁系统</string>
+    <string name="app_version">1.0.0</string>
+    
+    <!-- 登录相关 -->
+    <string name="login_title">用户登录</string>
+    <string name="login_username">用户名</string>
+    <string name="login_password">密码</string>
+    <string name="login_button">登录</string>
+    <string name="login_password_tab">账号密码</string>
+    <string name="login_username_hint">请输入用户名</string>
+    <string name="login_password_hint">请输入密码</string>
+    <string name="login_username_required">用户名不能为空</string>
+    <string name="login_password_required">密码不能为空</string>
+    <string name="login_invalid_credentials">用户名或密码错误</string>
+    <string name="login_too_many_attempts">登录失败次数过多，请稍后再试</string>
+    <string name="login_account_locked">账号已被锁定，请联系管理员</string>
+    
+    <!-- 主界面相关 -->
+    <string name="main_title">智慧门禁系统 控制中心</string>
+    <string name="main_scanner">扫码器</string>
+    <string name="main_settings">设置</string>
+    <string name="main_logout">退出登录</string>
+    <string name="main_user_info">用户信息</string>
+    
+    
+    <!-- 扫码器相关 -->
+    <string name="scanner_title">扫码器</string>
+    <string name="scanner_status">状态</string>
+    <string name="scanner_connected">已连接</string>
+    <string name="scanner_disconnected">未连接</string>
+    <string name="scanner_result">扫码结果</string>
+    <string name="scanner_history">历史记录</string>
+    <string name="scanner_clear">清空记录</string>
+    <string name="scanner_copy">复制</string>
+    <string name="scanner_copied">已复制到剪贴板</string>
+    
+    
+    
+    <!-- 通用操作 -->
+    <string name="common_ok">确定</string>
+    <string name="common_cancel">取消</string>
+    <string name="common_yes">是</string>
+    <string name="common_no">否</string>
+    <string name="common_confirm">确认</string>
+    <string name="common_back">返回</string>
+    <string name="common_loading">加载中...</string>
+    <string name="common_success">操作成功</string>
+    <string name="common_failed">操作失败</string>
+    <string name="common_error">错误</string>
+    <string name="common_retry">重试</string>
+    <string name="common_settings">设置</string>
+    <string name="common_help">帮助</string>
+    <string name="common_about">关于</string>
+    <!-- 权限页面 -->
+    <string name="permission_requesting">正在请求权限...</string>
+    <string name="permission_storage_reason">应用需要存储权限来保存日志文件</string>
+    <string name="common_dash">-</string>
+    <string name="common_detail">详情</string>
+    <string name="common_mark_read">标记本次已读</string>
+    
+    <!-- 用户相关 -->
+    <string name="user_profile">用户档案</string>
+    <string name="user_username">用户名</string>
+    <string name="user_realname">姓名</string>
+    <string name="user_department">部门</string>
+    <string name="user_role">角色</string>
+    <string name="user_last_login">最后登录</string>
+    <string name="user_device_info">设备信息</string>
+    
+    <!-- 权限相关 -->
+    <string name="permission_admin">管理员</string>
+    <string name="permission_operator">操作员</string>
+    <string name="permission_viewer">查看员</string>
+    <string name="permission_denied">权限不足</string>
+    <string name="permission_granted">权限已授予</string>
+    
+    <!-- 错误信息 -->
+    <string name="error_network">网络连接异常</string>
+    <string name="error_device">设备异常</string>
+    <string name="error_permission">权限不足</string>
+    <string name="error_unknown">未知错误</string>
+    <string name="error_timeout">操作超时</string>
+    <string name="error_file_not_found">文件不存在</string>
+    <string name="error_invalid_data">数据格式错误</string>
+    
+    <!-- 提示信息 -->
+    <string name="tip_logout_confirm">确定要退出登录吗？</string>
+    <string name="tip_exit_confirm">确定要退出应用吗？</string>
+    <string name="tip_operation_success">操作成功</string>
+    <string name="tip_operation_failed">操作失败</string>
+    <string name="tip_data_saved">数据已保存</string>
+    <string name="tip_data_deleted">数据已删除</string>
+    
+    <!-- 版本信息 -->
+    <string name="version_info">版本信息</string>
+    <string name="version_name">版本号：%s</string>
+    <string name="version_code">构建号：%d</string>
+    <string name="version_update">检查更新</string>
+    <string name="version_latest">已是最新版本</string>
+    <string name="forgot_password">忘记密码？</string>
+    <string name="contact_admin">联系管理员</string>
+    
+    <!-- 开发者信息 -->
+    <string name="developer_info">开发者信息</string>
+    <string name="developer_name">安徽中科杜灵</string>
+    <string name="developer_contact">联系邮箱：support@hzmct.com</string>
+    
+    <!-- 设备信息 -->
+    <string name="device_model">设备型号：%s</string>
+    <string name="device_android_version">Android版本：%s</string>
+    <string name="device_api_level">API级别：%d</string>
+    <string name="device_mac_address">MAC地址：%s</string>
+    <string name="device_ip_address">IP地址：%s</string>
+    
+    <!-- 日志相关 -->
+    <string name="log_clear">清空日志</string>
+    <string name="log_export">导出日志</string>
+    <string name="log_export_success">日志导出成功</string>
+    <string name="log_export_failed">日志导出失败</string>
+    
+    <!-- 设置相关 -->
+    <string name="settings_title">设置</string>
+    <string name="settings_general">通用设置</string>
+    <string name="settings_display">显示设置</string>
+    <string name="settings_sound">声音设置</string>
+    <string name="settings_network">网络设置</string>
+    <string name="settings_about">关于应用</string>
+    <string name="open_user_management">打开用户管理</string>
+
+    <!-- 网络设置页 -->
+    <string name="network_settings_title">网络配置</string>
+    <string name="network_settings_api_section_title">API服务器配置</string>
+    <string name="network_settings_api_helper">请输入完整的API服务器地址</string>
+    <string name="network_settings_api_hint">API服务器地址</string>
+    <string name="network_settings_status_unset">未配置</string>
+    <string name="network_settings_test">测试连接</string>
+
+    <!-- 通用动作扩展 -->
+    <string name="common_save">保存</string>
+    <string name="common_reset">重置</string>
+    <string name="common_copy">复制</string>
+    <string name="common_restart">重启</string>
+    <string name="common_open">打开</string>
+    <string name="common_choose">选择</string>
+    <string name="label_card">卡</string>
+
+    <!-- 扫码器页 -->
+    <string name="scanner_status_title">扫码器状态</string>
+    <string name="scanner_initializing">正在初始化...</string>
+    <string name="scanner_result_hint">扫码结果</string>
+    <string name="scanner_count_label">扫码次数: </string>
+    <string name="scanner_device_info">设备信息</string>
+    <string name="scanner_user_info">用户权限信息</string>
+    <string name="scanner_history_title">扫码历史</string>
+    <string name="settings_language">语言设置</string>
+    <string name="settings_theme">主题设置</string>
+    <string name="settings_vibration">触感反馈</string>
+    <string name="settings_sound_effects">音效</string>
+    <string name="settings_auto_update">自动更新</string>
+    
+    <!-- 网络状态 -->
+    <string name="network_connected">网络已连接</string>
+    <string name="network_disconnected">网络未连接</string>
+    <string name="network_wifi">WiFi网络</string>
+    <string name="network_mobile">移动网络</string>
+    <string name="network_ethernet">以太网</string>
+    
+    <!-- 时间格式 -->
+    <string name="time_format_yyyy_mm_dd">yyyy-MM-dd</string>
+    <string name="time_format_hh_mm_ss">HH:mm:ss</string>
+    <string name="time_format_full">yyyy-MM-dd HH:mm:ss</string>
+
+    <!-- 智能锁具控制 -->
+    <string name="smart_lock_control_title">智能锁管理</string>
+    <string name="status_connected">已连接</string>
+    <string name="status_disconnected">未连接</string>
+    <string name="status_connecting">正在连接...</string>
+    <string name="mqtt_connected">MQTT 已连接</string>
+    <string name="mqtt_disconnected">MQTT 未连接</string>
+    <string name="hint_broker_url">Broker地址 (tcp://host:1883)</string>
+    <string name="hint_client_id">Client ID (仅字母数字)</string>
+    <string name="hint_username_optional">用户名(可选)</string>
+    <string name="hint_password_optional">密码(可选)</string>
+    <string name="hint_gateway_id">网关ID</string>
+    <string name="action_connect">连接</string>
+    <string name="action_disconnect">断开</string>
+    <string name="gateway_commands">网关命令</string>
+    <string name="cmd_gateway_info">查询网关信息 (gatewayInfo)</string>
+    <string name="cmd_config_gateway">ConfigGateway</string>
+    <string name="reset_flag_label">复位 reset=1</string>
+    <string name="cmd_add_lock">添加门锁 (addLock)</string>
+    <string name="lock_commands">门锁命令</string>
+    <string name="hint_lock_id">锁ID</string>
+    <string name="cmd_lock_info">门锁信息查询 (lockInfo)</string>
+    <string name="lock_control_title">门锁控制 (configLock)</string>
+    <string name="hint_action">动作(action)：open/close/…</string>
+    <string name="cmd_config_lock">下发门锁指令 (configLock)</string>
+    <string name="lock_status_title">当前锁状态</string>
+    <string name="lock_status_battery">电量：--%</string>
+    <string name="lock_status_state">锁状态：--</string>
+    <string name="lock_status_open_state">开门状态：--</string>
+    <string name="lock_status_hold_open">常开：--</string>
+    <string name="lock_status_delay_time">关门延迟：--s</string>
+    <string name="lock_status_record_push">记录上报：--</string>
+    <string name="lock_status_magnetic_push">门磁上报：--</string>
+    <string name="lock_status_invalid_push">非法上报：--</string>
+    <string name="lock_status_record_number">已存记录数：--</string>
+    <string name="lock_status_max_record_number">记录容量上限：--</string>
+    <string name="lock_status_auth_card">卡授权数量：--</string>
+    <string name="lock_status_auth_password">密码授权数量：--</string>
+    <string name="lock_status_auth_finger">指纹授权数量：--</string>
+    <string name="lock_status_max_auth_card">卡授权容量：--</string>
+    <string name="lock_status_max_auth_password">密码授权容量：--</string>
+    <string name="lock_status_max_auth_finger">指纹授权容量：--</string>
+    <string name="lock_status_type">设备类型(type)：--</string>
+    <string name="lock_status_hardver">硬件版本：--</string>
+    <string name="lock_status_version">固件版本：--</string>
+    <string name="lock_status_customer_id">客户ID：--</string>
+    <string name="cmd_lock_info_refresh">刷新状态</string>
+    <string name="finger_status_default">指纹采集状态：--</string>
+    <string name="btn_open_lock">开锁</string>
+    <string name="btn_close_lock">关锁</string>
+    <string name="switch_hold_open">常开 (holdOpen)</string>
+    <string name="switch_refuse_copy">防复制 (refuseCopy)</string>
+    <string name="switch_record_push">记录上报 (recordPush)</string>
+    <string name="switch_magnetic_push">门磁上报 (magneticPush)</string>
+    <string name="switch_invalid_push">非法上报 (invalidPush)</string>
+    <string name="label_delay_time_value_default">关门延迟：4s</string>
+    <!-- 授权与记录/指纹 -->
+    <string name="auth_card_title">卡授权 (authCard)</string>
+    <string name="hint_cardcodes_hex">cardcodes HEX（由下方构造）</string>
+    <string name="switch_clear_all_card">清空卡授权 clearAllCard=1</string>
+    <string name="cmd_auth_card">下发卡授权 (authCard)</string>
+    <string name="auth_card_op">操作</string>
+    <string name="auth_card_op_add">添加(01)</string>
+    <string name="auth_card_op_delete">删除(00)</string>
+    <string name="auth_card_type">卡类型</string>
+    <string name="auth_card_type_nfc">NFC卡(8位HEX)</string>
+    <string name="auth_card_type_id">身份证ID(16位HEX)</string>
+    <string name="auth_card_no_hint">卡号（根据卡类型填写）</string>
+    <string name="auth_count_title">有效次数</string>
+    <string name="auth_count_unlimited">无限次(FF)</string>
+    <string name="auth_count_value_hint">1-99</string>
+    <string name="auth_time_start_immediate">立即生效(FFFFFFFFFF)</string>
+    <string name="auth_time_end_forever">永久有效(FFFFFFFFFF)</string>
+    <string name="auth_time_start_hint">开始时间(10位秒级)</string>
+    <string name="auth_time_end_hint">结束时间(10位秒级)</string>
+    <string name="btn_add_card_item">添加到列表</string>
+    <string name="btn_clear_card_items">清空列表</string>
+    <string name="tv_card_items_empty">(当前无卡授权待下发)</string>
+
+    <string name="auth_password_title">密码授权 (authPassword)</string>
+    <string name="hint_passwords_hex">passwords HEX（由下方构造）</string>
+    <string name="switch_clear_all_password">清空密码授权 clearAllPassword=1</string>
+    <string name="cmd_auth_password">下发密码授权 (authPassword)</string>
+    <string name="auth_pwd_op">操作</string>
+    <string name="auth_pwd_op_add">添加(01)</string>
+    <string name="auth_pwd_op_delete">删除(00)</string>
+    <string name="auth_pwd_value_hint">密码(16位，数字/HEX)</string>
+    <string name="btn_add_pwd_item">添加到列表</string>
+    <string name="btn_clear_pwd_items">清空列表</string>
+    <string name="tv_pwd_items_empty">(当前无密码授权待下发)</string>
+
+    <string name="clear_auth_title">清空授权 (clearAuth)</string>
+    <string name="hint_auth_type">authType: card/password/finger</string>
+    <string name="cmd_clear_auth">执行清空授权</string>
+
+    <string name="read_record_title">读取门锁记录 (readRecord)</string>
+    <string name="cmd_read_record_once">读取一条</string>
+    <string name="cmd_read_record_all">读取全部</string>
+    <string name="cmd_stop_read_record">停止</string>
+    <string name="read_record_progress_default">进度：(未开始)</string>
+
+    <string name="finger_title">指纹管理</string>
+    <string name="cmd_collect_finger">采集指纹 (collectFinger)</string>
+    <string name="hint_feature_hex">feature HEX（采集结果自动填入）</string>
+    <string name="hint_auth_info_hex">authInfo HEX（按协议拼接）</string>
+    <string name="cmd_auth_finger">添加指纹授权 (authFinger)</string>
+    <string name="hint_finger_user_hex">user HEX（删除指纹授权时必填）</string>
+    <string name="cmd_del_finger">删除指纹授权 (delFinger)</string>
+    <string name="message_log_title">消息日志</string>
+    <string name="clean_session_label">清理会话 (CleanSession)</string>
+    <string name="open_mqtt_settings">前往MQTT设置</string>
+
+    <!-- 首页新增与文案更新 -->
+    <string name="smart_lock_management">智能锁管理</string>
+    <string name="mqtt_settings_label">MQTT设置</string>
+    <string name="rfid_access_management">RFID门禁管理</string>
+    <string name="status_gateway_not_connected">网关未连接</string>
+    <string name="status_not_configured">未设置网关ID</string>
+    <string name="status_online_unknown">在线状态未知（待心跳）</string>
+    <string name="status_gateway_online">网关在线</string>
+    <string name="status_gateway_offline">网关离线</string>
+    <string name="status_lock_online">锁在线</string>
+    <string name="status_lock_offline">锁离线</string>
+    <string name="offline_logs">设备离线日志</string>
+    <string name="open_offline_logs">打开离线日志</string>
+    <string name="close_offline_banner">关闭本次提醒</string>
+    <string name="label_offline_alert_delay_sec">报警延时(秒)</string>
+    <string name="label_rfid_heartbeat_interval_sec">RFID 心跳间隔(秒)</string>
+    <string name="rfid_status_placeholder">RFID 在线状态：未知（占位）</string>
+    <!-- 本地用户管理 -->
+    <string name="user_management">用户管理</string>
+    <string name="add_user">新增用户</string>
+    <string name="edit_user">编辑用户</string>
+    <string name="clear_all_nfc">清空所有NFC授权</string>
+    <string name="search_user_hint">按姓名/卡号/指纹ID搜索</string>
+    <string name="empty_user_list">暂无用户，请点击右下角新增</string>
+    <string name="label_name">姓名</string>
+    <string name="label_role">角色</string>
+    <string name="label_nfc_hex">NFC卡号(8HEX)</string>
+    <string name="label_finger_id">指纹ID(8HEX)</string>
+    <string name="label_feature_hex">指纹特征HEX</string>
+    <string name="auto_assign">自动生成</string>
+    <string name="action_nfc_auth">下发NFC</string>
+    <string name="action_nfc_delete">删除NFC</string>
+    <string name="action_finger_collect">采集指纹</string>
+    <string name="action_finger_auth">下发指纹</string>
+    <string name="action_finger_delete">删除指纹</string>
+    <string name="finger_count_fmt">指纹授权数：%1$d/%2$d</string>
+    <string name="collect_success">指纹采集成功</string>
+    <string name="common_edit">编辑</string>
+    <string name="common_delete">删除</string>
+
+    <!-- 离线日志页 -->
+    <string name="offline_alarm_settings">报警设置</string>
+    <string name="offline_sound_alert">声音提醒</string>
+    <string name="offline_volume">音量</string>
+    <string name="offline_volume_percent_default">80%</string>
+    <string name="offline_continuous_heartbeat">持续心跳声音</string>
+    <string name="offline_show_banner">显示横幅</string>
+    <string name="offline_days_to_keep">保留天数</string>
+    <string name="offline_days_hint">3</string>
+    <string name="offline_threshold_seconds">阈值(秒)</string>
+    <string name="offline_gateway_offline">网关离线</string>
+    <string name="offline_lock_query_interval">锁查询间隔</string>
+    <string name="offline_lock_grace">锁离线容差</string>
+    <string name="offline_hint_sec_60">60</string>
+    <string name="offline_hint_sec_10">10</string>
+    <string name="offline_save_settings">保存设置</string>
+    <string name="offline_unmute_alert">恢复提醒</string>
+    <string name="offline_section_gateway">网关</string>
+    <string name="offline_section_lock">智能锁</string>
+    <string name="offline_section_mqtt">MQTT</string>
+    <string name="offline_section_rfid">RFID</string>
+    <string name="status_placeholder_label">状态：--</string>
+    <string name="offline_count_placeholder_label">离线次数：0</string>
+    <string name="status_placeholder">--</string>
+
+    <!-- 用户列表项占位 -->
+    <string name="user_name_placeholder">(name)</string>
+    <string name="user_role_operator">OPERATOR</string>
+    <string name="user_label_nfc_state">NFC:--</string>
+    <string name="user_label_finger_state">指纹:--</string>
+    <!-- MQTT Client ID 测试页 -->
+    <string name="mqtt_client_id_test_title">MQTT Client ID 测试</string>
+    <string name="mqtt_test_client_id">测试Client ID生成</string>
+    <string name="mqtt_test_connect">测试MQTT连接</string>
+    <string name="mqtt_click_to_test">点击按钮开始测试...</string>
+    <!-- 用户管理 -->
+    <string name="user_mgmt_label_gw">GW:</string>
+    <string name="user_mgmt_label_lock">Lock:</string>
+    <string name="user_fingerprint_count_default">指纹授权数：0/100</string>
+    <!-- 对话框通用 -->
+    <string name="dialog_clear">清空</string>
+    <string name="dialog_close">关闭</string>
+    <string name="topic_messages_title">主题：</string>
+
+    <!-- 异常记录页 -->
+    <string name="abnormal_mode_batch">按次聚合</string>
+    <string name="abnormal_mode_record">按记录</string>
+    <string name="abnormal_only_unread">只看未读</string>
+    <string name="abnormal_mark_all_read">全部标记已读</string>
+    <!-- RFID 设置页 -->
+    <string name="rfid_device_ip_hint">设备IP</string>
+    <string name="rfid_port_hint">端口(默认8160)</string>
+    <string name="rfid_antenna_hint">天线使能(1/2/3)</string>
+    <string name="rfid_gpo1_pulse_hint">GPO1脉冲(ms)</string>
+    <string name="rfid_gpo2_pulse_hint">GPO2脉冲(ms)</string>
+    <string name="rfid_autoboot_label">开机自启</string>
+    <string name="rfid_enable_monitor_label">启用监控</string>
+    <string name="rfid_start_service">启动服务</string>
+    <string name="rfid_stop_service">停止服务</string>
+    <string name="rfid_test_gpo1_pulse">测试GPO1脉冲</string>
+    <string name="rfid_test_gpo2_pulse">测试GPO2脉冲</string>
+    <string name="rfid_recent_batch_title">最近批次结果</string>
+    <string name="rfid_refresh_results">刷新结果</string>
+    <string name="rfid_time_label">时间: -</string>
+    <string name="rfid_take_list">取用(takeList):</string>
+    <string name="rfid_return_list">归还(returnList):</string>
+    <string name="rfid_not_in_stock">不在库存(notInStockData):</string>
+    <string name="rfid_error_list">错误(errorData):</string>
+    <string name="rfid_raw_response">原始返回:</string>
+
+    <!-- MQTT 统一客户端页 -->
+    <string name="mqtt_conn_status_label">连接状态: </string>
+    <string name="mqtt_connect">连接</string>
+    <string name="mqtt_disconnect">断开</string>
+    <string name="mqtt_connection_config">连接配置</string>
+    <string name="mqtt_broker_hint">Broker地址 (例如: broker.emqx.io:1883)</string>
+    <string name="mqtt_username_hint">用户名 (可选)</string>
+    <string name="mqtt_password_hint">密码 (可选)</string>
+    <string name="mqtt_client_id_hint">Client ID (可选，留空自动生成)</string>
+    <string name="mqtt_subscriptions">订阅管理</string>
+    <string name="mqtt_input_topic_hint">输入主题名称 (例如: device/status)</string>
+    <string name="mqtt_subscribe">订阅</string>
+    <string name="mqtt_subscribed_tips">已订阅主题（单击查看消息，长按取消订阅）</string>
+    <string name="mqtt_empty_topics">暂无订阅主题\n请在上方添加订阅</string>
+
+    <!-- 列表项/占位通用 -->
+    <string name="placeholder_index">01</string>
+    <string name="placeholder_scan_result">扫码结果内容</string>
+    <string name="placeholder_time_short">12:34</string>
+    <string name="msg_dir_in">收</string>
+    <string name="payload_placeholder">payload</string>
+    <string name="title_label">标题</string>
+    <string name="unread_label">未读</string>
+    <string name="rfid_summary_label">rfid / 摘要</string>
+    <string name="time_label">时间</string>
+    <string name="offline_alert">离线提醒</string>
+    <string name="abnormal_records_title">异常取用记录</string>
+    <string name="unread_count_placeholder">未读: 0</string>
+    <string name="copyright">© 2025 安徽中科杜灵</string>
+    <string name="username_label">用户名</string>
+    <string name="email_placeholder">user@example.com</string>
+    <!-- 列表与占位 -->
+    <string name="item_title_placeholder">主标题</string>
+    <string name="item_subtitle_placeholder">副标题</string>
+    <string name="date_time_sample">2025-09-12 10:23:45</string>
+    <string name="unread_summary_placeholder">未读 0 / 0</string>
+    <string name="abnormal_take_count_label">未取用[0]</string>
+    <string name="abnormal_not_in_count_label">未入库[0]</string>
+    <string name="abnormal_timeout_count">网络超时[0]</string>
+    <string name="abnormal_other_count">其他[0]</string>
+</resources>

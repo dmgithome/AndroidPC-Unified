@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:padding="@dimen/uiv2_spacing_16"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <TextView
+            android:id="@+id/tv_user_name"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textSize="@dimen/uiv2_body_16"
+            android:textStyle="bold"
+            android:text="@string/user_name_placeholder" />
+        <TextView
+            android:id="@+id/tv_user_role"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/user_role_operator"
+            android:textSize="@dimen/uiv2_body_14" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_edit"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/common_edit"
+            style="@style/Widget.AndroidPCV2.Button.Tonal"
+            android:layout_marginStart="@dimen/uiv2_spacing_8" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_delete"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/common_delete"
+            style="@style/Widget.AndroidPCV2.Button.Tonal"
+            android:layout_marginStart="@dimen/uiv2_spacing_8" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tv_nfc_state"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/user_label_nfc_state"
+        android:layout_marginTop="@dimen/uiv2_spacing_8" />
+
+    <TextView
+        android:id="@+id/tv_finger_state"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/user_label_finger_state"
+        android:layout_marginTop="@dimen/uiv2_spacing_8" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="@dimen/uiv2_spacing_16">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_nfc_auth"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/action_nfc_auth" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_nfc_delete"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/action_nfc_delete"
+            android:layout_marginStart="@dimen/uiv2_spacing_8" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_finger_collect"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/action_finger_collect"
+            android:layout_marginStart="@dimen/uiv2_spacing_8" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_finger_auth"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/action_finger_auth"
+            android:layout_marginStart="@dimen/uiv2_spacing_8" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_finger_delete"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/action_finger_delete"
+            android:layout_marginStart="@dimen/uiv2_spacing_8" />
+    </LinearLayout>
+
+</LinearLayout>

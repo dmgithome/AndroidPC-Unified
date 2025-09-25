@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 清空授权 authType 下拉项：为与后端协议保持一致，值采用英文标识 -->
+    <string-array name="clear_auth_type_items">
+        <item>card</item>
+        <item>password</item>
+        <item>finger</item>
+    </string-array>
+</resources>

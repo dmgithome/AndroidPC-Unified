@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="@dimen/uiv2_spacing_16">
+
+    <!-- 标题栏 -->
+    <com.google.android.material.appbar.AppBarLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <androidx.appcompat.widget.Toolbar
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/uiv2_appbar_height_64"
+            android:background="@color/uiv2_surface"
+            app:title="@string/network_settings_title"
+            app:titleTextColor="@color/uiv2_onSurface" />
+
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <!-- 主内容区域 -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/uiv2_spacing_16">
+
+            <!-- 网络配置卡片 -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/uiv2_spacing_16"
+                app:cardCornerRadius="@dimen/uiv2_corner_12"
+                app:cardElevation="@dimen/uiv2_card_elevation_2"
+                app:strokeColor="@color/uiv2_outline"
+                app:strokeWidth="@dimen/uiv2_stroke_1">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="@dimen/uiv2_spacing_16">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/network_settings_api_section_title"
+                        android:textSize="@dimen/uiv2_title_medium"
+                        android:textStyle="bold"
+                        android:textColor="@color/text_primary"
+                        android:layout_marginBottom="@dimen/uiv2_spacing_16" />
+
+                    <!-- API服务器地址 -->
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="@dimen/uiv2_spacing_8"
+                        app:helperText="@string/network_settings_api_helper"
+                        style="@style/Widget.AndroidPCV2.TextInputLayout.Filled">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/api_url_input"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="@string/network_settings_api_hint"
+                            android:inputType="textUri"
+                            />
+
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <!-- 网络状态显示 -->
+                    <TextView
+                        android:id="@+id/network_status_text"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/network_settings_status_unset"
+                        android:textSize="@dimen/uiv2_body_14"
+                        android:layout_marginBottom="@dimen/uiv2_spacing_16" />
+
+                    <!-- 测试连接按钮 -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/test_connection_button"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/network_settings_test"
+                        android:layout_marginBottom="@dimen/uiv2_spacing_8"
+                        style="@style/Widget.AndroidPCV2.Button.Tonal" />
+
+                </LinearLayout>
+
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 操作按钮 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/save_button"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/common_save"
+                    android:layout_marginEnd="@dimen/uiv2_spacing_8"
+                    style="@style/Widget.AndroidPCV2.Button.Primary" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/reset_button"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/common_reset"
+                    android:layout_marginStart="@dimen/uiv2_spacing_8"
+                    style="@style/Widget.AndroidPCV2.Button.Tonal" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </ScrollView>
+
+</LinearLayout>

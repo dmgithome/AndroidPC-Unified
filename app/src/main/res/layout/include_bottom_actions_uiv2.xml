@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.AndroidPCV2.Card.Elevated"
+    android:id="@+id/bottom_actions_uiv2"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="@dimen/uiv2_spacing_16"
+    android:padding="@dimen/uiv2_spacing_16"
+    app:cardUseCompatPadding="true">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_primary"
+        style="@style/Widget.AndroidPCV2.Button.Primary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/common_ok"/>
+
+</com.google.android.material.card.MaterialCardView>

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 主色调 - 专业商务蓝 -->
+    <color name="primary">#1E40AF</color>
+    <color name="primary_dark">#1E3A8A</color>
+    <color name="primary_light">#3B82F6</color>
+    <color name="primary_transparent">#801E40AF</color>
+    
+    <!-- 辅助色 -->
+    <color name="secondary">#64748B</color>
+    <color name="accent">#F59E0B</color>
+    <color name="success">#10B981</color>
+    <color name="warning">#F59E0B</color>
+    <color name="error">#EF4444</color>
+    <color name="info">#3B82F6</color>
+    
+    <!-- 文本色系 -->
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#475569</color>
+    <color name="text_tertiary">#64748B</color>
+    <color name="text_inverse">#FFFFFF</color>
+    <color name="text_hint">#94A3B8</color>
+    
+    <!-- 背景色系 -->
+    <color name="background">#F8FAFC</color>
+    <color name="background_card">#FFFFFF</color>
+    <color name="background_surface">#F1F5F9</color>
+    <color name="background_input">#F8FAFC</color>
+    <color name="background_disabled">#F1F5F9</color>
+    
+    <!-- 边框色系 -->
+    <color name="border">#E2E8F0</color>
+    <color name="border_focus">#3B82F6</color>
+    <color name="border_error">#EF4444</color>
+    
+    <!-- 状态色 -->
+    <color name="status_online">#10B981</color>
+    <color name="status_offline">#64748B</color>
+    <color name="status_error">#EF4444</color>
+    <color name="status_warning">#F59E0B</color>
+    
+    <!-- 简化状态色 -->
+    <color name="online">#10B981</color>
+    <color name="offline">#64748B</color>
+    
+        
+    <!-- 阴影色 -->
+    <color name="shadow_light">#1A000000</color>
+    <color name="shadow_medium">#33000000</color>
+    <color name="shadow_dark">#66000000</color>
+    
+    <!-- 分割线 -->
+    <color name="divider">#E2E8F0</color>
+    
+    <!-- Material Design 默认颜色 -->
+    <color name="mtrl_btn_text_color">#FFFFFF</color>
+    <color name="mtrl_btn_stroke_color">#1A000000</color>
+    <color name="mtrl_btn_bg_color_disabled">#1A000000</color>
+    
+    <!-- QMUI 相关颜色 -->
+    <color name="qmui_config_color_blue">@color/primary</color>
+    <color name="qmui_config_color_separator">@color/divider</color>
+    <color name="qmui_config_color_separator_dark">@color/divider</color>
+    <color name="qmui_config_color_gray_6">#F1F5F9</color>
+
+    <!-- UIv2 色板（独立命名，避免影响现有） -->
+    <color name="uiv2_primary">#2563EB</color>
+    <color name="uiv2_onPrimary">#FFFFFF</color>
+    <color name="uiv2_primaryContainer">#D3E3FD</color>
+    <color name="uiv2_onPrimaryContainer">#1E3A8A</color>
+
+    <color name="uiv2_surface">#FFFFFF</color>
+    <color name="uiv2_background">#F7F8FA</color>
+    <color name="uiv2_onSurface">#1F2937</color>
+    <color name="uiv2_outline">#E5E7EB</color>
+
+    <color name="uiv2_secondary">#64748B</color>
+    <color name="uiv2_onSecondary">#FFFFFF</color>
+
+    <color name="uiv2_success">#10B981</color>
+    <color name="uiv2_warning">#F59E0B</color>
+    <color name="uiv2_error">#DC2626</color>
+</resources>

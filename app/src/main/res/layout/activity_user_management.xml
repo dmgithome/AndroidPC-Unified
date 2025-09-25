@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="@dimen/uiv2_spacing_16">
+
+    <!-- 顶部状态栏：MQTT状态 + 网关/锁ID + 指纹计数 + 清空卡按钮 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="@dimen/uiv2_spacing_8">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <TextView
+                android:id="@+id/tv_mqtt_status"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/mqtt_disconnected"
+                android:textSize="@dimen/uiv2_body_16" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_clear_all_nfc"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/clear_all_nfc"
+                style="@style/Widget.AndroidPCV2.Button.Tonal" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="@dimen/uiv2_spacing_8">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/user_mgmt_label_gw" />
+            <TextView
+                android:id="@+id/tv_gateway"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:paddingStart="@dimen/uiv2_spacing_8"
+                android:text="@string/common_dash" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/user_mgmt_label_lock" />
+            <TextView
+                android:id="@+id/tv_lock"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:paddingStart="@dimen/uiv2_spacing_8"
+                android:text="@string/common_dash" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tv_finger_count"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/uiv2_spacing_8"
+            android:text="@string/user_fingerprint_count_default" />
+    </LinearLayout>
+
+    <!-- 搜索 -->
+    <EditText
+        android:id="@+id/et_search"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/uiv2_control_56"
+        android:hint="@string/search_user_hint"
+        android:imeOptions="actionSearch"
+        android:inputType="text|textNoSuggestions" />
+
+    <!-- 列表 -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rv_users"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="@dimen/uiv2_spacing_8" />
+
+    <TextView
+        android:id="@+id/tv_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/empty_user_list"
+        android:gravity="center"
+        android:padding="@dimen/uiv2_spacing_16"
+        android:visibility="gone" />
+
+    <!-- 新增用户 -->
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/fab_add"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:src="@drawable/ic_add"
+        app:tint="@android:color/white"
+        app:layout_anchorGravity="bottom|end"
+        android:layout_gravity="end|bottom"
+        android:contentDescription="@string/add_user" />
+
+</LinearLayout>

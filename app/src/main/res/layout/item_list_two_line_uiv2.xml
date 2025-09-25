@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="@dimen/uiv2_list_item_height"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/uiv2_spacing_16"
+    android:paddingEnd="@dimen/uiv2_spacing_16"
+    android:paddingTop="@dimen/uiv2_spacing_8"
+    android:paddingBottom="@dimen/uiv2_spacing_8">
+
+    <ImageView
+        android:id="@+id/icon"
+        android:layout_width="@dimen/uiv2_icon_40"
+        android:layout_height="@dimen/uiv2_icon_40"
+        android:layout_gravity="center_vertical"
+        android:background="@drawable/abc_list_selector_holo_light"
+        android:scaleType="centerCrop"
+        android:src="@android:drawable/ic_menu_info_details"/>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="@dimen/uiv2_spacing_16"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/title"
+            style="@style/TextAppearance.AndroidPCV2.BodyLarge"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="@string/item_title_placeholder" />
+
+        <TextView
+            android:id="@+id/subtitle"
+            style="@style/TextAppearance.AndroidPCV2.BodyMedium"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="@string/item_subtitle_placeholder" />
+
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/action"
+        android:layout_width="@dimen/uiv2_touch_48"
+        android:layout_height="@dimen/uiv2_touch_48"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="更多"
+        android:padding="@dimen/uiv2_spacing_12"
+        android:src="@android:drawable/ic_menu_more" />
+
+</LinearLayout>

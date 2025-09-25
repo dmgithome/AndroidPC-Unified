@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:orientation="vertical"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="@dimen/uiv2_spacing_16"
+        android:theme="@style/ThemeOverlay.AndroidPC.UIv2">
+
+        <!-- 设备IP：使用 UIv2 TextInputLayout，启用清除图标与数字小数输入（含点） -->
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/rfid_device_ip_hint"
+            style="@style/Widget.AndroidPCV2.TextInputLayout.Filled"
+            app:endIconMode="clear_text">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/et_ip"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="numberDecimal"
+                android:digits="0123456789."
+                android:imeOptions="actionNext"
+                android:maxLines="1" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/rfid_port_hint"
+            style="@style/Widget.AndroidPCV2.TextInputLayout.Filled">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/et_port"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="number"
+                android:imeOptions="actionNext"
+                android:maxLines="1" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/rfid_antenna_hint"
+            style="@style/Widget.AndroidPCV2.TextInputLayout.Filled">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/et_antenna"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="number"
+                android:imeOptions="actionNext"
+                android:maxLines="1" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/rfid_gpo1_pulse_hint"
+            style="@style/Widget.AndroidPCV2.TextInputLayout.Filled">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/et_gpo1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="number"
+                android:imeOptions="actionNext"
+                android:maxLines="1" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/rfid_gpo2_pulse_hint"
+            style="@style/Widget.AndroidPCV2.TextInputLayout.Filled">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/et_gpo2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="number"
+                android:imeOptions="actionDone"
+                android:maxLines="1" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="@dimen/uiv2_spacing_8">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/rfid_autoboot_label" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/sw_autoboot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="@dimen/uiv2_spacing_8">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/rfid_enable_monitor_label" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/sw_enable"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="@dimen/uiv2_spacing_16">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_save"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/common_save"
+                style="@style/Widget.AndroidPCV2.Button.Primary" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_start"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/rfid_start_service"
+                style="@style/Widget.AndroidPCV2.Button.Tonal" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_stop"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/rfid_stop_service"
+                style="@style/Widget.AndroidPCV2.Button.Tonal" />
+        </LinearLayout>
+
+        <!-- 测试GPO脉冲 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="@dimen/uiv2_spacing_8">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_test_gpo1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/rfid_test_gpo1_pulse"
+                style="@style/Widget.AndroidPCV2.Button.Tonal" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_test_gpo2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/rfid_test_gpo2_pulse"
+                style="@style/Widget.AndroidPCV2.Button.Tonal" />
+        </LinearLayout>
+
+        <!-- 最近批次结果展示 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/rfid_recent_batch_title"
+            android:textStyle="bold"
+            android:layout_marginTop="@dimen/uiv2_spacing_16" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_refresh_batch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/rfid_refresh_results"
+            style="@style/Widget.AndroidPCV2.Button.Tonal" />
+
+        <TextView
+            android:id="@+id/tv_last_time"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/rfid_time_label" />
+
+        <TextView
+            android:id="@+id/tv_take"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/rfid_take_list"
+            android:layout_marginTop="@dimen/uiv2_spacing_8" />
+
+        <TextView
+            android:id="@+id/tv_return"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/rfid_return_list"
+            android:layout_marginTop="@dimen/uiv2_spacing_8" />
+
+        <TextView
+            android:id="@+id/tv_notinstock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/rfid_not_in_stock"
+            android:layout_marginTop="@dimen/uiv2_spacing_8" />
+
+        <TextView
+            android:id="@+id/tv_error"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/rfid_error_list"
+            android:layout_marginTop="@dimen/uiv2_spacing_8" />
+
+        <TextView
+            android:id="@+id/tv_raw"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/rfid_raw_response"
+            android:layout_marginTop="@dimen/uiv2_spacing_8" />
+
+    </LinearLayout>
+</ScrollView>

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/uiv2_spacing_8"
+    android:layout_marginBottom="@dimen/uiv2_spacing_8"
+    app:cardCornerRadius="@dimen/uiv2_corner_12"
+    app:cardElevation="@dimen/uiv2_card_elevation_2"
+    app:strokeColor="@color/divider"
+    app:strokeWidth="@dimen/uiv2_stroke_1">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:padding="@dimen/uiv2_spacing_16"
+        android:gravity="center_vertical">
+
+        <!-- 序号 -->
+        <TextView
+            android:id="@+id/tv_scan_index"
+            android:layout_width="@dimen/uiv2_icon_32"
+            android:layout_height="@dimen/uiv2_icon_32"
+            android:gravity="center"
+            android:text="@string/placeholder_index"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/uiv2_body_14"
+            android:textStyle="bold"
+            android:background="@drawable/bg_scan_index" />
+
+        <View
+            android:layout_width="@dimen/uiv2_spacing_8"
+            android:layout_height="@dimen/uiv2_stroke_1" />
+
+        <!-- 扫码结果 -->
+        <TextView
+            android:id="@+id/tv_scan_result"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/placeholder_scan_result"
+            android:textColor="@color/text_primary"
+            android:textSize="@dimen/uiv2_body_14"
+            android:maxLines="2"
+            android:ellipsize="end" />
+
+        <View
+            android:layout_width="@dimen/uiv2_spacing_8"
+            android:layout_height="@dimen/uiv2_stroke_1" />
+
+        <!-- 时间 -->
+        <TextView
+            android:id="@+id/tv_scan_time"
+            android:layout_width="@dimen/uiv2_time_cell_60"
+            android:layout_height="wrap_content"
+            android:text="@string/placeholder_time_short"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/uiv2_body_14"
+            android:gravity="end" />
+
+    </LinearLayout>
+
+</com.google.android.material.card.MaterialCardView>
