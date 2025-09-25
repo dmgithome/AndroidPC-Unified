@@ -190,14 +190,16 @@ public class SimpleMqttClientManager {
      * 生成符合MQTT协议规范的Client ID
      */
     private String generateValidClientId() {
-        long timestamp = System.currentTimeMillis() / 1000;
-        String shortId = "android_" + String.valueOf(timestamp).substring(6);
-        
-        if (shortId.length() > 23) {
-            shortId = shortId.substring(0, 23);
+        // 生成仅由字母数字组成、长度≤23 的 ClientId，避免与 Broker 校验冲突
+        long ts = System.currentTimeMillis() / 1000L;
+        String s = String.valueOf(ts);
+        // 取后6位时间片，组合 "android" 前缀，确保全字母数字
+        String tail = s.substring(Math.max(0, s.length() - 6));
+        String id = "android" + tail; // 例如 android123456
+        if (id.length() > 23) {
+            id = id.substring(0, 23);
         }
-        
-        return shortId;
+        return id;
     }
     
     /**
