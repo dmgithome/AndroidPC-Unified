@@ -13,6 +13,11 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.hzmct.androidpc.R;
 import com.hzmct.androidpc.common.network.NetworkAuthService;
 import com.hzmct.androidpc.common.network.NetworkConfig;
+import java.io.IOException;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 网络设置界面
@@ -32,6 +37,7 @@ public class NetworkSettingsActivity extends AppCompatActivity {
     // 管理器
     private NetworkConfig networkConfig;
     private NetworkAuthService networkAuthService;
+    private OkHttpClient testHttp;
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -44,6 +50,12 @@ public class NetworkSettingsActivity extends AppCompatActivity {
             // 初始化管理器
             networkConfig = NetworkConfig.getInstance(this);
             networkAuthService = NetworkAuthService.getInstance(this);
+            testHttp = new OkHttpClient.Builder()
+                    .connectTimeout(5, TimeUnit.SECONDS)
+                    .readTimeout(8, TimeUnit.SECONDS)
+                    .callTimeout(10, TimeUnit.SECONDS)
+                    .retryOnConnectionFailure(true)
+                    .build();
             
             // 初始化视图
             initViews();
@@ -235,21 +247,23 @@ public class NetworkSettingsActivity extends AppCompatActivity {
     }
     
     private boolean testNetworkConnection() {
+        String testUrl = networkConfig.getFullApiUrl("/api/health");
+        long t0 = System.nanoTime();
         try {
-            // 这里可以实现简单的网络连接测试
-            // 例如：尝试访问API的健康检查端点
-            String testUrl = networkConfig.getFullApiUrl("/api/health");
-            
-            // 简化版：暂时返回true，实际应该实现真实的网络测试
-            Log.d(TAG, "测试连接: " + testUrl);
-            
-            // TODO: 实现真实的网络连接测试
-            // 可以使用HttpURLConnection或OkHttpClient测试连接
-            
-            return true; // 暂时返回测试成功
-            
-        } catch (Exception e) {
-            Log.e(TAG, "网络连接测试失败", e);
+            Request req = new Request.Builder().url(testUrl).get().build();
+            try (Response resp = testHttp.newCall(req).execute()) {
+                long ms = (System.nanoTime() - t0) / 1_000_000L;
+                boolean ok = resp.isSuccessful();
+                Log.d(TAG, "测试连接: " + testUrl + ", code=" + resp.code() + ", timeMs=" + ms);
+                runOnUiThread(() -> Toast.makeText(this,
+                        (ok ? "连接成功 " : "连接失败 ") + resp.code() + "，" + ms + "ms",
+                        Toast.LENGTH_SHORT).show());
+                return ok;
+            }
+        } catch (IOException e) {
+            long ms = (System.nanoTime() - t0) / 1_000_000L;
+            Log.e(TAG, "测试连接异常: " + e.getMessage() + ", 耗时=" + ms + "ms", e);
+            runOnUiThread(() -> Toast.makeText(this, "连接异常: " + e.getMessage(), Toast.LENGTH_SHORT).show());
             return false;
         }
     }
