@@ -20,6 +20,7 @@ public class SimpleNFCReader {
     private NFCDataManager dataManager;
     private OnCardReceivedListener listener;
     private boolean isOpen = false;
+    private java.util.concurrent.ScheduledExecutorService executor;
     private ScheduledFuture receiveFuture;
     private byte[] buffer = new byte[256];
     
@@ -135,17 +136,12 @@ public class SimpleNFCReader {
      */
     private void startDataReceiving() {
         if (receiveFuture != null) {
-            receiveFuture.cancel(true);
+            try { receiveFuture.cancel(true); } catch (Throwable ignore) {}
         }
-        
-        receiveFuture = Executors.newScheduledThreadPool(1)
-            .scheduleAtFixedRate(new Runnable() {
-                @Override
-                public void run() {
-                    receiveData();
-                }
-            }, 0, 100, TimeUnit.MILLISECONDS);
-        
+        if (executor == null || executor.isShutdown()) {
+            executor = Executors.newSingleThreadScheduledExecutor();
+        }
+        receiveFuture = executor.scheduleAtFixedRate(() -> receiveData(), 0, 100, TimeUnit.MILLISECONDS);
         LogUtils.i(TAG, "开始数据接收");
     }
     
@@ -154,8 +150,12 @@ public class SimpleNFCReader {
      */
     private void stopDataReceiving() {
         if (receiveFuture != null) {
-            receiveFuture.cancel(true);
+            try { receiveFuture.cancel(true); } catch (Throwable ignore) {}
             receiveFuture = null;
+        }
+        if (executor != null) {
+            try { executor.shutdownNow(); } catch (Throwable ignore) {}
+            executor = null;
         }
         LogUtils.i(TAG, "停止数据接收");
     }
@@ -251,15 +251,5 @@ public class SimpleNFCReader {
         }
     }
     
-    /**
-     * 资源清理
-     */
-    @Override
-    protected void finalize() throws Throwable {
-        try {
-            close();
-        } finally {
-            super.finalize();
-        }
-    }
+    // finalize() 已弃用，不再依赖 GC 清理；资源在 close() 与 stopDataReceiving() 明确释放
 }
