@@ -115,6 +115,9 @@ dependencies {
     
     // 文件操作库
     implementation 'commons-io:commons-io:2.11.0'
+
+    // 安全加密存储
+    implementation 'androidx.security:security-crypto:1.0.0'
     
     // 串口通信依赖 - 使用本地serialport.aar库
     implementation files('libs/serialport.aar')
