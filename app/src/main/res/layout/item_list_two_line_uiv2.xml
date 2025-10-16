@@ -51,7 +51,7 @@
         android:layout_width="@dimen/uiv2_touch_48"
         android:layout_height="@dimen/uiv2_touch_48"
         android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="更多"
+        android:contentDescription="@string/desc_more"
         android:padding="@dimen/uiv2_spacing_12"
         android:src="@android:drawable/ic_menu_more" />
 
