@@ -2,7 +2,6 @@ package com.hzmct.androidpc.common.network;
 
 import android.content.Context;
 import android.net.ConnectivityManager;
-import android.net.NetworkInfo;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -68,13 +67,7 @@ public class NetworkAuthService {
      * 检查网络连接状态
      */
     private boolean isNetworkAvailable() {
-        ConnectivityManager connectivityManager = 
-            (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
-        if (connectivityManager != null) {
-            NetworkInfo activeNetworkInfo = connectivityManager.getActiveNetworkInfo();
-            return activeNetworkInfo != null && activeNetworkInfo.isConnected();
-        }
-        return false;
+        return NetworkStatus.isInternetAvailable(context);
     }
     
     public static synchronized NetworkAuthService getInstance(Context context) {
