@@ -8,6 +8,7 @@ import android.util.Log;
 
 import com.hzmct.androidpc.common.AndroidPCApplication;
 import com.hzmct.androidpc.common.model.UserInfo;
+import com.hzmct.androidpc.common.util.SecurePrefs;
 import com.hzmct.androidpc.common.model.UserRole;
 
 import java.text.SimpleDateFormat;
@@ -66,7 +67,8 @@ public class SessionManager {
     private SessionManager() {
         Context context = AndroidPCApplication.getContext();
         this.context = context.getApplicationContext();
-        this.preferences = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        // 使用加密SharedPreferences存储会话令牌等敏感数据
+        this.preferences = SecurePrefs.get(this.context, PREF_NAME);
         this.timeoutHandler = new Handler(Looper.getMainLooper());
         this.deviceId = generateDeviceId();
         this.dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());

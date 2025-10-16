@@ -22,6 +22,7 @@ import com.hzmct.androidpc.R;
 import com.hzmct.androidpc.common.ui.BaseActivity;
 import com.hzmct.androidpc.common.AndroidPCApplication;
 import com.hzmct.androidpc.lock.util.SimpleMqttClientManager;
+import com.hzmct.androidpc.common.util.SecurePrefs;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -176,7 +177,8 @@ public class MqttClientActivity extends BaseActivity implements SimpleMqttClient
     }
     
     private void loadData() {
-        sharedPreferences = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        // 使用加密SP存储 MQTT 凭据
+        sharedPreferences = SecurePrefs.get(this, PREFS_NAME);
         
         editBrokerUrl.setText(sharedPreferences.getString("broker_url", "tcp://broker.emqx.io:1883"));
         editUsername.setText(sharedPreferences.getString("username", ""));

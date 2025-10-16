@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.util.Log;
 
 import com.hzmct.androidpc.common.util.LogUtils;
+import com.hzmct.androidpc.common.util.SecurePrefs;
 import com.hzmct.androidpc.common.util.Utils;
 import com.hzmct.androidpc.nfc.NFCLoginManager;
 import com.hzmct.androidpc.lock.util.SimpleMqttClientManager;
@@ -129,15 +130,16 @@ public class AndroidPCApplication extends Application {
      */
     private void initializeGlobalConfig() {
         try {
-            // 设置未捕获异常处理器
+            // 设置未捕获异常处理器（记录并交由系统处理，不主动退出）
+            final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
             Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
                 @Override
                 public void uncaughtException(Thread thread, Throwable ex) {
                     Log.e(TAG, "Uncaught exception in thread: " + thread.getName(), ex);
                     // 记录崩溃日志
                     LogUtils.file(TAG, "CRASH: " + ex.getMessage(), ex);
-                    // 退出应用
-                    System.exit(1);
+                    // 交由系统默认处理器处理，保持崩溃可被系统/崩溃收集工具捕获
+                    if (prev != null) prev.uncaughtException(thread, ex);
                 }
             });
             
@@ -180,7 +182,8 @@ public class AndroidPCApplication extends Application {
         try {
             SimpleMqttClientManager mgr = getMqttClientManager();
 
-            SharedPreferences sp = getSharedPreferences("MqttClientPrefs", MODE_PRIVATE);
+            // 优先从加密SP读取并迁移旧值
+            SharedPreferences sp = SecurePrefs.get(this, "MqttClientPrefs");
             String brokerUrl = sp.getString("broker_url", "tcp://broker.emqx.io:1883");
             String username = sp.getString("username", "");
             String password = sp.getString("password", "");
