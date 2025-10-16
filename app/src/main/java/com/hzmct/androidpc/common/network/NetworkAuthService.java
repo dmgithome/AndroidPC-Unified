@@ -147,7 +147,6 @@ public class NetworkAuthService {
                     .url(loginUrl)
                     .post(body)
                     .addHeader("Content-Type", "application/json")
-                    .addHeader("Authorization", "Bearer ")
                     .build();
             
             Log.d(TAG, "发送登录请求: " + username);
@@ -161,7 +160,7 @@ public class NetworkAuthService {
             }
             
             String responseBody = response.body().string();
-            Log.d(TAG, "登录响应: " + responseBody);
+            Log.d(TAG, "登录响应: " + redact(responseBody));
             
             // 解析响应
             return parseLoginResponse(responseBody, username);
@@ -202,7 +201,6 @@ public class NetworkAuthService {
                     .url(nfcLoginUrl)
                     .post(body)
                     .addHeader("Content-Type", "application/json")
-                    .addHeader("Authorization", "Bearer ")
                     .build();
             
             Log.d(TAG, "发送NFC登录请求: " + cardNumber);
@@ -216,7 +214,7 @@ public class NetworkAuthService {
             }
             
             String responseBody = response.body().string();
-            Log.d(TAG, "NFC登录响应: " + responseBody);
+            Log.d(TAG, "NFC登录响应: " + redact(responseBody));
             
             // 解析响应
             return parseLoginResponse(responseBody, cardNumber);
@@ -267,7 +265,8 @@ public class NetworkAuthService {
             UserInfo userInfo = UserInfo.createFromApiResponse(
                     userId, username, realName, department, userRole, token, sessionId);
             
-            Log.d(TAG, "登录成功: " + userInfo);
+            // 避免把 token/sid 暴露到日志
+            Log.d(TAG, "登录成功: user=" + userInfo.getUsername());
             return new LoginResponse(userInfo, successMessage);
             
         } catch (Exception e) {
@@ -372,6 +371,24 @@ public class NetworkAuthService {
      */
     public String getAuthHeader(String token) {
         return "Bearer " + token;
+    }
+
+    /**
+     * 对响应体中的敏感字段进行脱敏处理（仅用于日志打印）。
+     */
+    private static String redact(String body) {
+        if (body == null) return null;
+        try {
+            String s = body;
+            // 粗粒度正则脱敏：token/sid/Authorization/Set-Cookie 等常见字段
+            s = s.replaceAll("\"token\"\\s*:\\s*\"[^\"]*\"", "\"token\":\"****\"");
+            s = s.replaceAll("\"sid\"\\s*:\\s*\"[^\"]*\"", "\"sid\":\"****\"");
+            s = s.replaceAll("Authorization\\s*:\\s*Bearer\\s+[^\\\\\"]+", "Authorization: Bearer ****");
+            s = s.replaceAll("Set-Cookie\\s*:\\s*[^;\\r\\n]+", "Set-Cookie: ****");
+            return s;
+        } catch (Throwable ignore) {
+            return body;
+        }
     }
     
     /**
