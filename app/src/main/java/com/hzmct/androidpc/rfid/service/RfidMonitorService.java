@@ -8,7 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.IBinder;
-import android.util.Log;
+import com.hzmct.androidpc.common.log.AppLog;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
@@ -91,7 +91,7 @@ public class RfidMonitorService extends Service {
             } else {
                 registerReceiver(commandReceiver, f);
             }
-        } catch (Throwable t) { Log.w(TAG, "registerReceiver(commandReceiver) failed", t); }
+        } catch (Throwable t) { AppLog.w(TAG, "registerReceiver(commandReceiver) failed", t); }
 
         // 监听报警设置变更：用于更新心跳轮询间隔
         settingsReceiver = new android.content.BroadcastReceiver() {
@@ -109,10 +109,10 @@ public class RfidMonitorService extends Service {
             } else {
                 registerReceiver(settingsReceiver, sf);
             }
-        } catch (Throwable t) { Log.w(TAG, "registerReceiver(settingsReceiver) failed", t); }
+        } catch (Throwable t) { AppLog.w(TAG, "registerReceiver(settingsReceiver) failed", t); }
 
         createForeground();
-        Log.i(TAG, "Service created");
+        AppLog.i(TAG, "Service created");
 
         // 启动心跳探测：独立心跳间隔（默认60s）
         rescheduleHeartbeat();
@@ -124,7 +124,7 @@ public class RfidMonitorService extends Service {
         if (settings.isMonitorEnabled()) {
             ensureConnectedAndListening();
         } else {
-            Log.w(TAG, "Monitor disabled in settings");
+            AppLog.w(TAG, "Monitor disabled in settings");
         }
         return START_STICKY;
     }
@@ -160,7 +160,7 @@ public class RfidMonitorService extends Service {
         final int antenna = settings.getAntennaMask();
 
         if (ip == null || ip.isEmpty()) {
-            Log.w(TAG, "RFID device IP not set");
+            AppLog.w(TAG, "RFID device IP not set");
             try { com.hzmct.androidpc.smartlock.util.OnlineEventLogger.get(getApplicationContext()).logRfid(false, "not_configured"); } catch (Throwable ignore) {}
             return;
         }
@@ -169,20 +169,20 @@ public class RfidMonitorService extends Service {
             rfidClient.connect(ip, port, new MiniRfidClient.ConnectCallback() {
                 @Override
                 public void onConnected(String message) {
-                    Log.i(TAG, "RFID connected: " + message);
+                    AppLog.i(TAG, "RFID connected: " + message);
                     touchRfidLastSeen();
                     updateRfidOnlineByWindow("connect", "");
                 }
 
                 @Override
                 public void onConnectFailed(String error) {
-                    Log.e(TAG, "RFID connect failed: " + error);
+                    AppLog.e(TAG, "RFID connect failed: " + error);
                     updateRfidOnlineByWindow("", "connectFailed");
                 }
 
                 @Override
                 public void onDisconnected(String message) {
-                    Log.w(TAG, "RFID disconnected: " + message);
+                    AppLog.w(TAG, "RFID disconnected: " + message);
                     updateRfidOnlineByWindow("", "disconnected");
                 }
             });
@@ -244,12 +244,12 @@ public class RfidMonitorService extends Service {
             pingScheduler = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
             pingScheduler.scheduleAtFixedRate(this::rfidHeartbeatProbe, 5_000L, sec * 1000L, java.util.concurrent.TimeUnit.MILLISECONDS);
         } catch (Throwable t) {
-            Log.w(TAG, "rescheduleHeartbeat error", t);
+            AppLog.w(TAG, "rescheduleHeartbeat error", t);
         }
     }
 
     private void processBatch(Set<String> epcs) {
-        Log.i(TAG, "Process batch size=" + epcs.size());
+        AppLog.i(TAG, "Process batch size=" + epcs.size());
         if (epcs == null || epcs.isEmpty()) return;
         try {
             long batchId = nextBatchId();
@@ -348,9 +348,9 @@ public class RfidMonitorService extends Service {
                     rec.unread = true;
                     logRepo.add(rec);
                 }
-                Log.e(TAG, "Network timeout for batch: " + msg);
+                AppLog.e(TAG, "Network timeout for batch: " + msg);
             } else {
-                Log.e(TAG, "Batch query failed", e);
+                AppLog.e(TAG, "Batch query failed", e);
             }
         }
     }
@@ -395,7 +395,7 @@ public class RfidMonitorService extends Service {
         try { if (commandReceiver != null) unregisterReceiver(commandReceiver); } catch (Exception ignored) {}
         try { if (settingsReceiver != null) unregisterReceiver(settingsReceiver); } catch (Exception ignored) {}
         try { if (pingScheduler != null) pingScheduler.shutdownNow(); } catch (Throwable ignore) {}
-        Log.i(TAG, "Service destroyed");
+        AppLog.i(TAG, "Service destroyed");
     }
 
     @Nullable

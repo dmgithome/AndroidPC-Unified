@@ -3,7 +3,7 @@ package com.hzmct.androidpc.common;
 import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.util.Log;
+import com.hzmct.androidpc.common.log.AppLog;
 
 import com.hzmct.androidpc.common.util.LogUtils;
 import com.hzmct.androidpc.common.util.SecurePrefs;
@@ -50,10 +50,10 @@ public class AndroidPCApplication extends Application {
                                 .penaltyLog()
                                 .build()
                 );
-                Log.i(TAG, "StrictMode enabled for debug build");
+                AppLog.i(TAG, "StrictMode enabled for debug build");
             }
         } catch (Throwable t) {
-            Log.w(TAG, "Enable StrictMode failed", t);
+            AppLog.w(TAG, "Enable StrictMode failed", t);
         }
 
         // 初始化工具库
@@ -86,7 +86,7 @@ public class AndroidPCApplication extends Application {
                     startService(gw);
                 }
             } catch (Throwable t) {
-                Log.w(TAG, "Start SmartLockGatewayService failed", t);
+                AppLog.w(TAG, "Start SmartLockGatewayService failed", t);
             }
 
             try {
@@ -97,13 +97,13 @@ public class AndroidPCApplication extends Application {
                     startService(rf);
                 }
             } catch (Throwable t) {
-                Log.w(TAG, "Start RfidMonitorService failed", t);
+                AppLog.w(TAG, "Start RfidMonitorService failed", t);
             }
         } else {
-            Log.i(TAG, "Skip starting FGS in Application on API>=31; will start from first visible Activity.");
+            AppLog.i(TAG, "Skip starting FGS in Application on API>=31; will start from first visible Activity.");
         }
         
-        Log.i(TAG, "AndroidPC Application initialized");
+        AppLog.i(TAG, "AndroidPC Application initialized");
     }
     
     /**
@@ -112,9 +112,9 @@ public class AndroidPCApplication extends Application {
     private void initializeUtils() {
         try {
             Utils.init(this);
-            Log.i(TAG, "Utils library initialized");
+            AppLog.i(TAG, "Utils library initialized");
         } catch (Exception e) {
-            Log.e(TAG, "Failed to initialize utils library", e);
+            AppLog.e(TAG, "Failed to initialize utils library", e);
         }
     }
     
@@ -126,9 +126,9 @@ public class AndroidPCApplication extends Application {
             LogUtils.init(this); // 初始化LogUtils
             LogUtils.setLogLevel(LogUtils.V); // 日志过滤级别
             LogUtils.enableFileLog(true); // 启用文件日志
-            Log.i(TAG, "Logging system initialized");
+            AppLog.i(TAG, "Logging system initialized");
         } catch (Exception e) {
-            Log.e(TAG, "Failed to initialize logging system", e);
+            AppLog.e(TAG, "Failed to initialize logging system", e);
         }
     }
     
@@ -141,9 +141,9 @@ public class AndroidPCApplication extends Application {
         try {
             nfcLoginManager = NFCLoginManager.getInstance(this);
             nfcLoginManager.start();
-            Log.i(TAG, "NFC login service initialized");
+            AppLog.i(TAG, "NFC login service initialized");
         } catch (Exception e) {
-            Log.e(TAG, "Failed to initialize NFC service", e);
+            AppLog.e(TAG, "Failed to initialize NFC service", e);
         }
     }
     
@@ -157,17 +157,17 @@ public class AndroidPCApplication extends Application {
             Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
                 @Override
                 public void uncaughtException(Thread thread, Throwable ex) {
-                    Log.e(TAG, "Uncaught exception in thread: " + thread.getName(), ex);
+                    AppLog.e(TAG, "Uncaught exception in thread: " + thread.getName(), ex);
                     // 记录崩溃日志
-                    LogUtils.file(TAG, "CRASH: " + ex.getMessage(), ex);
+                    AppLog.file(TAG, "CRASH: " + ex.getMessage(), ex);
                     // 交由系统默认处理器处理，保持崩溃可被系统/崩溃收集工具捕获
                     if (prev != null) prev.uncaughtException(thread, ex);
                 }
             });
             
-            Log.i(TAG, "Global configuration initialized");
+            AppLog.i(TAG, "Global configuration initialized");
         } catch (Exception e) {
-            Log.e(TAG, "Failed to initialize global configuration", e);
+            AppLog.e(TAG, "Failed to initialize global configuration", e);
         }
     }
     
@@ -224,9 +224,9 @@ public class AndroidPCApplication extends Application {
 
             // 后台自动连接（无UI回调，失败会写日志并自动重连）
             mgr.connectToBroker();
-            Log.i(TAG, "MQTT auto-connect initiated (cleanSession=true)");
+            AppLog.i(TAG, "MQTT auto-connect initiated (cleanSession=true)");
         } catch (Throwable t) {
-            Log.e(TAG, "initializeMqttAutoConnect failed", t);
+            AppLog.e(TAG, "initializeMqttAutoConnect failed", t);
         }
     }
 
@@ -239,7 +239,7 @@ public class AndroidPCApplication extends Application {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception e) {
-            Log.e(TAG, "Failed to get version name", e);
+            AppLog.e(TAG, "Failed to get version name", e);
             return "1.0.0";
         }
     }
@@ -251,7 +251,7 @@ public class AndroidPCApplication extends Application {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception e) {
-            Log.e(TAG, "Failed to get version code", e);
+            AppLog.e(TAG, "Failed to get version code", e);
             return 1;
         }
     }
@@ -279,9 +279,9 @@ public class AndroidPCApplication extends Application {
             // 清理缓存
             clearCache();
             
-            Log.i(TAG, "Application resources cleaned up");
+            AppLog.i(TAG, "Application resources cleaned up");
         } catch (Exception e) {
-            Log.e(TAG, "Failed to cleanup application resources", e);
+            AppLog.e(TAG, "Failed to cleanup application resources", e);
         }
     }
     
@@ -294,9 +294,9 @@ public class AndroidPCApplication extends Application {
                 nfcLoginManager.destroy();
                 nfcLoginManager = null;
             }
-            Log.i(TAG, "NFC service cleaned up");
+            AppLog.i(TAG, "NFC service cleaned up");
         } catch (Exception e) {
-            Log.e(TAG, "Failed to cleanup NFC service", e);
+            AppLog.e(TAG, "Failed to cleanup NFC service", e);
         }
     }
     
@@ -313,9 +313,9 @@ public class AndroidPCApplication extends Application {
             // 清理文件缓存
             // 这里可以添加具体的缓存清理逻辑
             
-            Log.i(TAG, "Application cache cleared");
+            AppLog.i(TAG, "Application cache cleared");
         } catch (Exception e) {
-            Log.e(TAG, "Failed to clear application cache", e);
+            AppLog.e(TAG, "Failed to clear application cache", e);
         }
     }
     
@@ -323,20 +323,20 @@ public class AndroidPCApplication extends Application {
     public void onTerminate() {
         super.onTerminate();
         cleanup();
-        Log.i(TAG, "AndroidPC Application terminated");
+        AppLog.i(TAG, "AndroidPC Application terminated");
     }
     
     @Override
     public void onLowMemory() {
         super.onLowMemory();
-        Log.w(TAG, "Low memory warning");
+        AppLog.w(TAG, "Low memory warning");
         clearCache();
     }
     
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
-        Log.w(TAG, "Trim memory level: " + level);
+        AppLog.w(TAG, "Trim memory level: " + level);
         if (level >= TRIM_MEMORY_MODERATE) {
             clearCache();
         }

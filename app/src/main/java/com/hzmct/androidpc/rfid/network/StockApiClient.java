@@ -1,7 +1,7 @@
 package com.hzmct.androidpc.rfid.network;
 
 import android.content.Context;
-import android.util.Log;
+import com.hzmct.androidpc.common.log.AppLog;
 
 import com.hzmct.androidpc.common.manager.SessionManager;
 import com.hzmct.androidpc.common.network.NetworkConfig;
@@ -78,7 +78,7 @@ public class StockApiClient {
             throw new IOException(ErrorMapper.mapHttp(resp.code(), resp.message()));
         }
         String respStr = resp.body() != null ? resp.body().string() : "";
-        Log.d(TAG, "resp=" + respStr);
+        AppLog.d(TAG, "resp=" + respStr);
 
         return parseBatch(respStr);
     }

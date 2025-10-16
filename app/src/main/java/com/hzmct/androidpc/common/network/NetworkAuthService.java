@@ -4,7 +4,7 @@ import android.content.Context;
 import android.net.ConnectivityManager;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Log;
+import com.hzmct.androidpc.common.log.AppLog;
 import com.hzmct.androidpc.common.model.UserInfo;
 import org.json.JSONObject;
 import java.io.IOException;
@@ -136,7 +136,7 @@ public class NetworkAuthService {
                     .addHeader("Content-Type", "application/json")
                     .build();
             
-            Log.d(TAG, "发送登录请求: " + username);
+        AppLog.d(TAG, "发送登录请求: " + username);
             
             // 执行请求
             Response response = httpClient.newCall(request).execute();
@@ -147,16 +147,16 @@ public class NetworkAuthService {
             }
             
             String responseBody = response.body().string();
-            Log.d(TAG, "登录响应: " + redact(responseBody));
+            AppLog.d(TAG, "登录响应: " + redact(responseBody));
             
             // 解析响应
             return parseLoginResponse(responseBody, username);
             
         } catch (IOException e) {
-            Log.e(TAG, "网络请求失败", e);
+            AppLog.e(TAG, "网络请求失败", e);
             throw new Exception(ErrorMapper.mapNetwork(e));
         } catch (Exception e) {
-            Log.e(TAG, "登录处理失败", e);
+            AppLog.e(TAG, "登录处理失败", e);
             throw e;
         }
     }
@@ -190,7 +190,7 @@ public class NetworkAuthService {
                     .addHeader("Content-Type", "application/json")
                     .build();
             
-            Log.d(TAG, "发送NFC登录请求: " + cardNumber);
+        AppLog.d(TAG, "发送NFC登录请求: " + cardNumber);
             
             // 执行请求
             Response response = httpClient.newCall(request).execute();
@@ -201,16 +201,16 @@ public class NetworkAuthService {
             }
             
             String responseBody = response.body().string();
-            Log.d(TAG, "NFC登录响应: " + redact(responseBody));
+            AppLog.d(TAG, "NFC登录响应: " + redact(responseBody));
             
             // 解析响应
             return parseLoginResponse(responseBody, cardNumber);
             
         } catch (IOException e) {
-            Log.e(TAG, "网络请求失败", e);
+            AppLog.e(TAG, "网络请求失败", e);
             throw new Exception(ErrorMapper.mapNetwork(e));
         } catch (Exception e) {
-            Log.e(TAG, "NFC登录处理失败", e);
+            AppLog.e(TAG, "NFC登录处理失败", e);
             throw e;
         }
     }
@@ -253,11 +253,11 @@ public class NetworkAuthService {
                     userId, username, realName, department, userRole, token, sessionId);
             
             // 避免把 token/sid 暴露到日志
-            Log.d(TAG, "登录成功: user=" + userInfo.getUsername());
+            AppLog.d(TAG, "登录成功: user=" + userInfo.getUsername());
             return new LoginResponse(userInfo, successMessage);
             
         } catch (Exception e) {
-            Log.e(TAG, "解析登录响应失败", e);
+            AppLog.e(TAG, "解析登录响应失败", e);
             throw new Exception("登录响应解析失败");
         }
     }
