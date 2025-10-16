@@ -33,7 +33,29 @@ public class AndroidPCApplication extends Application {
     public void onCreate() {
         super.onCreate();
         instance = this;
-        
+
+        // Debug构建：开启StrictMode，尽早暴露主线程I/O与内存泄漏问题
+        try {
+            if (com.hzmct.androidpc.BuildConfig.DEBUG) {
+                android.os.StrictMode.setThreadPolicy(
+                        new android.os.StrictMode.ThreadPolicy.Builder()
+                                .detectAll()
+                                .penaltyLog()
+                                .build()
+                );
+                android.os.StrictMode.setVmPolicy(
+                        new android.os.StrictMode.VmPolicy.Builder()
+                                .detectLeakedClosableObjects()
+                                .detectActivityLeaks()
+                                .penaltyLog()
+                                .build()
+                );
+                Log.i(TAG, "StrictMode enabled for debug build");
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "Enable StrictMode failed", t);
+        }
+
         // 初始化工具库
         initializeUtils();
         
