@@ -335,29 +335,8 @@ public class SessionManager {
      * 获取当前用户（带重试机制）
      */
     public UserInfo getCurrentUserWithRetry() {
-        // 第一次尝试
-        UserInfo user = getCurrentUser();
-        if (user != null) {
-            return user;
-        }
-        
-        // 等待一段时间后重试
-        try {
-            Log.d(TAG, "First attempt failed, waiting before retry...");
-            Thread.sleep(100); // 等待100ms
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        
-        // 第二次尝试
-        user = getCurrentUser();
-        if (user != null) {
-            Log.d(TAG, "Successfully retrieved user on retry attempt");
-            return user;
-        }
-        
-        Log.e(TAG, "Failed to get current user after retry");
-        return null;
+        // 非阻塞：直接返回当前用户，避免主线程休眠
+        return getCurrentUser();
     }
     
     /**
