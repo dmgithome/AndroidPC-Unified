@@ -44,7 +44,8 @@ public class NetworkAuthService {
     
     private NetworkAuthService(Context context) {
         this.context = context.getApplicationContext();
-        this.httpClient = createOkHttpClient();
+        // 统一从 HttpClientProvider 获取（登录接口无需鉴权头）
+        this.httpClient = HttpClientProvider.getInstance(this.context).get(false);
         this.executorService = Executors.newSingleThreadExecutor();
         this.mainHandler = new Handler(Looper.getMainLooper());
         this.networkConfig = NetworkConfig.getInstance(context);
@@ -53,15 +54,8 @@ public class NetworkAuthService {
     /**
      * 创建配置了超时的OkHttpClient
      */
-    private OkHttpClient createOkHttpClient() {
-        return new OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)      // 连接超时10秒
-                .writeTimeout(10, TimeUnit.SECONDS)         // 写入超时10秒
-                .readTimeout(30, TimeUnit.SECONDS)          // 读取超时30秒
-                .callTimeout(45, TimeUnit.SECONDS)          // 总调用超时45秒
-                .retryOnConnectionFailure(true)             // 连接失败时自动重试
-                .build();
-    }
+    // 统一由 HttpClientProvider 提供，无需本地构建
+    private OkHttpClient createOkHttpClient() { return HttpClientProvider.getInstance(context).get(false); }
     
     /**
      * 检查网络连接状态
@@ -148,7 +142,7 @@ public class NetworkAuthService {
             Response response = httpClient.newCall(request).execute();
             
             if (!response.isSuccessful()) {
-                String errorMessage = handleHttpError(response.code(), response.message());
+                String errorMessage = ErrorMapper.mapHttp(response.code(), response.message());
                 throw new Exception(errorMessage);
             }
             
@@ -160,7 +154,7 @@ public class NetworkAuthService {
             
         } catch (IOException e) {
             Log.e(TAG, "网络请求失败", e);
-            throw new Exception(handleNetworkException(e));
+            throw new Exception(ErrorMapper.mapNetwork(e));
         } catch (Exception e) {
             Log.e(TAG, "登录处理失败", e);
             throw e;
@@ -202,7 +196,7 @@ public class NetworkAuthService {
             Response response = httpClient.newCall(request).execute();
             
             if (!response.isSuccessful()) {
-                String errorMessage = handleHttpError(response.code(), response.message());
+                String errorMessage = ErrorMapper.mapHttp(response.code(), response.message());
                 throw new Exception(errorMessage);
             }
             
@@ -214,7 +208,7 @@ public class NetworkAuthService {
             
         } catch (IOException e) {
             Log.e(TAG, "网络请求失败", e);
-            throw new Exception(handleNetworkException(e));
+            throw new Exception(ErrorMapper.mapNetwork(e));
         } catch (Exception e) {
             Log.e(TAG, "NFC登录处理失败", e);
             throw e;
@@ -306,56 +300,14 @@ public class NetworkAuthService {
      * @param message 错误消息
      * @return 用户友好的错误信息
      */
-    private String handleHttpError(int statusCode, String message) {
-        Log.w(TAG, "HTTP错误: " + statusCode + " - " + message);
-        
-        switch (statusCode) {
-            case 400:
-                return "请求参数错误，请检查输入信息";
-            case 401:
-                return "认证失败，请检查用户名和密码";
-            case 403:
-                return "访问被拒绝，权限不足";
-            case 404:
-                return "登录服务不存在，请联系系统管理员";
-            case 500:
-                return "服务器内部错误，请稍后再试";
-            case 502:
-            case 503:
-            case 504:
-                return "服务器暂时不可用，请稍后再试";
-            default:
-                return "登录失败 (" + statusCode + ")，请检查网络连接";
-        }
-    }
+    private String handleHttpError(int statusCode, String message) { return ErrorMapper.mapHttp(statusCode, message); }
     
     /**
      * 处理网络异常
      * @param e 网络异常
      * @return 用户友好的错误信息
      */
-    private String handleNetworkException(IOException e) {
-        String errorMessage = e.getMessage();
-        Log.e(TAG, "网络异常详情: " + errorMessage, e);
-        
-        if (errorMessage != null) {
-            if (errorMessage.contains("timeout")) {
-                return "网络请求超时，请检查网络连接后重试";
-            } else if (errorMessage.contains("Connection refused")) {
-                return "无法连接到服务器，请确认服务器地址正确";
-            } else if (errorMessage.contains("Host is unresolved")) {
-                return "无法解析服务器地址，请检查网络配置";
-            } else if (errorMessage.contains("Network is unreachable")) {
-                return "网络不可达，请检查网络连接";
-            } else if (errorMessage.contains("SSLHandshakeException")) {
-                return "SSL连接失败，请检查服务器证书";
-            } else if (errorMessage.contains("SocketException")) {
-                return "网络连接异常，请检查网络设置";
-            }
-        }
-        
-        return "网络连接失败，请检查网络设置后重试";
-    }
+    private String handleNetworkException(IOException e) { return ErrorMapper.mapNetwork(e); }
     
     /**
      * 获取当前认证的头信息
