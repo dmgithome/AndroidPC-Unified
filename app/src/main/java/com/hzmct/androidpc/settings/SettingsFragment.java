@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import androidx.annotation.Nullable;
 import androidx.preference.EditTextPreference;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
@@ -91,6 +92,15 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 } catch (Throwable ignore) {}
                 return true;
             });
+            // 订阅集中状态：在设置页展示简要在线状态（作为示例）
+            try {
+                com.hzmct.androidpc.common.status.StatusViewModel vm =
+                        new ViewModelProvider(requireActivity()).get(com.hzmct.androidpc.common.status.StatusViewModel.class);
+                vm.getStatus().observe(this, s -> {
+                    String summary = (s.gatewayOnline ? "网关在线" : "网关离线") + " / " + (s.lockOnline ? "锁在线" : "锁离线");
+                    openNetwork.setSummary(summary);
+                });
+            } catch (Throwable ignore) {}
         }
     }
 
