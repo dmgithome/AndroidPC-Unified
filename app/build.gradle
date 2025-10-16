@@ -26,9 +26,15 @@ android {
     }
 
     buildTypes {
+        debug {
+            // 开启本地管理员登录（仅用于开发调试）
+            buildConfigField "boolean", "ENABLE_LOCAL_ADMIN", "true"
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // 发布版本禁用本地管理员登录
+            buildConfigField "boolean", "ENABLE_LOCAL_ADMIN", "false"
         }
     }
     

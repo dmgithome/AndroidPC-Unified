@@ -22,7 +22,11 @@
 
 ## 执行记录
 - 2025-09-25 09:00 CP0：建立任务卡与当日日志。
+- 2025-09-25 09:20 CP1：fix(mqtt) 生成仅字母数字 ClientId，消除连接前校验冲突。标签：ckpt-20250925.18
+- 2025-09-25 09:35 CP2：fix(nfc) 线程池泄漏修复，close/stop 显式 shutdownNow。标签：ckpt-20250925.19
+- 2025-09-25 09:50 CP3：fix(boot) 收敛 BootReceiver & 权限清理；删除残留 Manifest。标签：ckpt-20250925.20/21
+- 2025-09-25 10:05 CP4：refactor 移除 Paho MqttCallback 未用导入，规避命名冲突。标签：ckpt-20250925.22
+- 2025-09-25 10:20 CP5：feat(settings) OkHttp 健康检查并反馈耗时/状态。标签：ckpt-20250925.23
 
 ## 关联
 - 测试用例：docs/testcases/TC-stability-hardening.md
-
