@@ -33,11 +33,13 @@ public class NetworkSettingsActivity extends AppCompatActivity {
     private MaterialButton saveButton;
     private MaterialButton resetButton;
     private MaterialButton testConnectionButton;
+    private TextView testEndpointText;
     
     // 管理器
     private NetworkConfig networkConfig;
     private NetworkAuthService networkAuthService;
     private OkHttpClient testHttp;
+    private String testEndpointPath;
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,6 +52,7 @@ public class NetworkSettingsActivity extends AppCompatActivity {
             // 初始化管理器
             networkConfig = NetworkConfig.getInstance(this);
             networkAuthService = NetworkAuthService.getInstance(this);
+            testEndpointPath = getString(R.string.network_settings_test_endpoint);
             testHttp = new OkHttpClient.Builder()
                     .connectTimeout(5, TimeUnit.SECONDS)
                     .readTimeout(8, TimeUnit.SECONDS)
@@ -82,6 +85,7 @@ public class NetworkSettingsActivity extends AppCompatActivity {
             saveButton = findViewById(R.id.save_button);
             resetButton = findViewById(R.id.reset_button);
             testConnectionButton = findViewById(R.id.test_connection_button);
+            testEndpointText = findViewById(R.id.test_endpoint_text);
             
             // 设置Toolbar
             setSupportActionBar(toolbar);
@@ -122,8 +126,27 @@ public class NetworkSettingsActivity extends AppCompatActivity {
             } else {
                 networkStatusText.setTextColor(getResources().getColor(android.R.color.holo_red_dark));
             }
+            updateTestEndpointDisplay();
         } catch (Exception e) {
             Log.e(TAG, "更新网络状态失败", e);
+        }
+    }
+
+    private void updateTestEndpointDisplay() {
+        try {
+            if (testEndpointText == null) {
+                return;
+            }
+            String relative = getString(R.string.network_settings_test_endpoint_label, testEndpointPath);
+            String fullLine = "";
+            String baseUrl = networkConfig.getApiBaseUrl();
+            if (baseUrl != null && !baseUrl.trim().isEmpty()) {
+                String fullUrl = networkConfig.getFullApiUrl(testEndpointPath);
+                fullLine = "\n" + getString(R.string.network_settings_test_endpoint_full, fullUrl);
+            }
+            testEndpointText.setText(relative + fullLine);
+        } catch (Exception e) {
+            Log.e(TAG, "更新测试接口信息失败", e);
         }
     }
     
@@ -247,7 +270,7 @@ public class NetworkSettingsActivity extends AppCompatActivity {
     }
     
     private boolean testNetworkConnection() {
-        String testUrl = networkConfig.getFullApiUrl("/api/health");
+        String testUrl = networkConfig.getFullApiUrl(testEndpointPath);
         long t0 = System.nanoTime();
         try {
             Request req = new Request.Builder().url(testUrl).get().build();

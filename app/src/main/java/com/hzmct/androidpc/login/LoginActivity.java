@@ -403,6 +403,8 @@ public class LoginActivity extends BaseActivity {
      */
     private void handleErrorChanged(String errorMessage) {
         if (errorMessage != null && !errorMessage.isEmpty()) {
+            // 明确以 Toast 告知错误原因（同时保留页面内错误区域）
+            android.widget.Toast.makeText(this, errorMessage, android.widget.Toast.LENGTH_SHORT).show();
             showError(errorMessage);
         }
     }

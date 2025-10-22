@@ -136,12 +136,14 @@ public class RfidMonitorService extends Service {
             int port = settings.getDevicePort();
             if (ip == null || ip.isEmpty() || port <= 0) {
                 updateRfidOnlineByWindow("", "not_configured");
+                showToast("RFID 未配置或端口无效，请在设置中填写 IP/端口");
                 return;
             }
             if (!rfidClient.isConnected()) {
                 // 尝试重连，但在线评估按窗口规则
                 ensureConnectedAndListening();
                 updateRfidOnlineByWindow("", "not_connected");
+                showToast("RFID 未连接，正在尝试重连…");
                 return;
             }
             boolean ok = rfidClient.ping();
@@ -150,6 +152,7 @@ public class RfidMonitorService extends Service {
                 updateRfidOnlineByWindow("ping", "");
             } else {
                 updateRfidOnlineByWindow("", "ping_failed");
+                showToast("RFID 心跳失败，请检查设备与网络");
             }
         } catch (Throwable ignore) {}
     }
@@ -166,24 +169,28 @@ public class RfidMonitorService extends Service {
         }
 
         if (!rfidClient.isConnected()) {
+            AppLog.i(TAG, "尝试连接 RFID 设备: " + ip + ":" + port);
             rfidClient.connect(ip, port, new MiniRfidClient.ConnectCallback() {
                 @Override
                 public void onConnected(String message) {
                     AppLog.i(TAG, "RFID connected: " + message);
                     touchRfidLastSeen();
                     updateRfidOnlineByWindow("connect", "");
+                    showToast("RFID 连接成功");
                 }
 
                 @Override
                 public void onConnectFailed(String error) {
-                    AppLog.e(TAG, "RFID connect failed: " + error);
+                    AppLog.e(TAG, "RFID connect failed: " + error + ", target=" + ip + ":" + port);
                     updateRfidOnlineByWindow("", "connectFailed");
+                    showToast("RFID 连接失败: " + error + " (" + ip + ":" + port + ")");
                 }
 
                 @Override
                 public void onDisconnected(String message) {
                     AppLog.w(TAG, "RFID disconnected: " + message);
                     updateRfidOnlineByWindow("", "disconnected");
+                    showToast("RFID 已断开: " + message);
                 }
             });
         } else {
@@ -385,6 +392,14 @@ public class RfidMonitorService extends Service {
                 .setOngoing(true)
                 .build();
         startForeground(NOTIFY_ID, notification);
+    }
+
+    /** 在主线程显示 Toast，避免服务线程直接调用导致异常。 */
+    private void showToast(String msg) {
+        try {
+            android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+            h.post(() -> android.widget.Toast.makeText(getApplicationContext(), msg, android.widget.Toast.LENGTH_SHORT).show());
+        } catch (Throwable ignore) {}
     }
 
     @Override

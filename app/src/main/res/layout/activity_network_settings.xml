@@ -93,6 +93,15 @@
                         android:layout_marginBottom="@dimen/uiv2_spacing_8"
                         style="@style/Widget.AndroidPCV2.Button.Tonal" />
 
+                    <TextView
+                        android:id="@+id/test_endpoint_text"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="@dimen/uiv2_body_14"
+                        android:textStyle="italic"
+                        android:layout_marginBottom="@dimen/uiv2_spacing_16" />
+
                 </LinearLayout>
 
             </com.google.android.material.card.MaterialCardView>

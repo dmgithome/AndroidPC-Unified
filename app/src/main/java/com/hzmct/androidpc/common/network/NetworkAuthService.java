@@ -115,9 +115,10 @@ public class NetworkAuthService {
      * @throws Exception 登录失败异常
      */
     private LoginResponse performLogin(String username, String password) throws Exception {
-        // 检查网络连接状态
+        // 检查网络连接状态（内网场景可能无 VALIDATED 标记，此处不做硬拦截）
         if (!isNetworkAvailable()) {
-            throw new Exception("网络连接不可用，请检查网络设置");
+            // 仅记录警告并继续尝试直连目标服务，避免在仅内网可达时被误判为离线
+            AppLog.w(TAG, "网络未通过系统验证(VALIDATED/INTERNET)，尝试直连登录服务");
         }
         
         try {
@@ -130,6 +131,9 @@ public class NetworkAuthService {
             
             // 构建请求
             String loginUrl = networkConfig.getFullApiUrl(LOGIN_API);
+            // 记录目标URL（不包含敏感信息）
+            AppLog.d(TAG, "登录URL=" + loginUrl);
+
             Request request = new Request.Builder()
                     .url(loginUrl)
                     .post(body)
@@ -169,9 +173,10 @@ public class NetworkAuthService {
      * @throws Exception 登录失败异常
      */
     private LoginResponse performNFCLogin(String cardNumber, String deviceIp) throws Exception {
-        // 检查网络连接状态
+        // 检查网络连接状态（内网场景可能无 VALIDATED 标记，此处不做硬拦截）
         if (!isNetworkAvailable()) {
-            throw new Exception("网络连接不可用，请检查网络设置");
+            // 仅记录警告并继续尝试直连目标服务，避免在仅内网可达时被误判为离线
+            AppLog.w(TAG, "网络未通过系统验证(VALIDATED/INTERNET)，尝试直连NFC登录服务");
         }
         
         try {
@@ -184,6 +189,7 @@ public class NetworkAuthService {
             
             // 构建请求
             String nfcLoginUrl = networkConfig.getFullApiUrl(NFC_LOGIN_API);
+            AppLog.d(TAG, "NFC登录URL=" + nfcLoginUrl);
             Request request = new Request.Builder()
                     .url(nfcLoginUrl)
                     .post(body)
