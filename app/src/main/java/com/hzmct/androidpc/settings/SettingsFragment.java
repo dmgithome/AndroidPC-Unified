@@ -48,6 +48,23 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         // 打开无弹窗设置页（智能锁/ RFID 阈值）
         Preference openSl = findPreference("open_smartlock_thresholds");
         if (openSl != null) openSl.setOnPreferenceClickListener(p -> { startActivity(new android.content.Intent(requireContext(), SettingsNoDialogActivity.class)); return true; });
+        // 刷卡登录后自动开门（默认关闭）：写入 SmartLockPrefs，便于各模块统一读取
+        SwitchPreferenceCompat autoOpen = findPreference("auto_open_after_nfc_login");
+        if (autoOpen != null) {
+            // 初始化时同步默认值到 SmartLockPrefs（仅首次缺省时）
+            try {
+                boolean def = false;
+                android.content.SharedPreferences sl = getSmartLockSp();
+                if (!sl.contains("auto_open_after_nfc_login")) {
+                    sl.edit().putBoolean("auto_open_after_nfc_login", def).apply();
+                }
+            } catch (Throwable ignore) {}
+            autoOpen.setOnPreferenceChangeListener((p, v) -> {
+                boolean enabled = (Boolean) v;
+                getSmartLockSp().edit().putBoolean("auto_open_after_nfc_login", enabled).apply();
+                return true;
+            });
+        }
         Preference openRfidThres = findPreference("open_rfid_thresholds");
         if (openRfidThres != null) openRfidThres.setOnPreferenceClickListener(p -> { startActivity(new android.content.Intent(requireContext(), SettingsNoDialogActivity.class)); return true; });
 
