@@ -9,8 +9,8 @@ releaseRuntimeClasspath - Runtime classpath of '/release'.
 |         \--- androidx.annotation:annotation-jvm:1.6.0
 |              \--- org.jetbrains.kotlin:kotlin-stdlib:1.8.0 -> 2.2.0
 |                   +--- org.jetbrains:annotations:13.0
-|                   +--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.0 -> 2.1.0 (c)
-|                   +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.0 -> 2.1.0 (c)
+|                   +--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.0 -> 2.2.0 (c)
+|                   +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.0 -> 2.2.0 (c)
 |                   \--- org.jetbrains.kotlin:kotlin-stdlib-common:2.2.0 (c)
 +--- androidx.databinding:databinding-common:8.10.0
 +--- androidx.databinding:databinding-runtime:8.10.0
@@ -35,14 +35,14 @@ releaseRuntimeClasspath - Runtime classpath of '/release'.
 |         |    |    |         |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.4 (c)
 |         |    |    |         |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.6.4 (c)
 |         |    |    |         |    \--- org.jetbrains.kotlinx:kotlinx-coroutines-core:1.6.4 (c)
-|         |    |    |         +--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.6.21 -> 2.1.0
-|         |    |    |         |    +--- org.jetbrains.kotlin:kotlin-stdlib:2.1.0 -> 2.2.0 (*)
-|         |    |    |         |    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.0
-|         |    |    |         |         \--- org.jetbrains.kotlin:kotlin-stdlib:2.1.0 -> 2.2.0 (*)
+|         |    |    |         +--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.6.21 -> 2.2.0
+|         |    |    |         |    +--- org.jetbrains.kotlin:kotlin-stdlib:2.2.0 (*)
+|         |    |    |         |    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.2.0
+|         |    |    |         |         \--- org.jetbrains.kotlin:kotlin-stdlib:2.2.0 (*)
 |         |    |    |         \--- org.jetbrains.kotlin:kotlin-stdlib-common:1.6.21 -> 2.2.0
 |         |    |    |              \--- org.jetbrains.kotlin:kotlin-stdlib:2.2.0 (*)
 |         |    |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.6.4 (*)
-|         |    |    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.6.21 -> 2.1.0 (*)
+|         |    |    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.6.21 -> 2.2.0 (*)
 |         |    +--- androidx.lifecycle:lifecycle-livedata:2.6.2 (c)
 |         |    +--- androidx.lifecycle:lifecycle-livedata-core:2.6.2 (c)
 |         |    +--- androidx.lifecycle:lifecycle-livedata-core-ktx:2.6.2 (c)
@@ -81,7 +81,7 @@ releaseRuntimeClasspath - Runtime classpath of '/release'.
 |    \--- androidx.databinding:databinding-common:8.10.0
 +--- androidx.databinding:databinding-ktx:8.10.0
 |    +--- androidx.databinding:databinding-runtime:8.10.0 (*)
-|    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.1.0 (*)
+|    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.1.0 -> 2.2.0 (*)
 |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.4.1 -> 1.6.4 (*)
 |    +--- androidx.lifecycle:lifecycle-runtime-ktx:2.6.1 -> 2.6.2
 |    |    +--- androidx.annotation:annotation:1.0.0 -> 1.6.0 (*)
@@ -298,8 +298,8 @@ releaseRuntimeClasspath - Runtime classpath of '/release'.
 +--- com.google.android.material:material:1.12.0
 |    +--- org.jetbrains.kotlin:kotlin-bom:1.8.22
 |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.2.0 (c)
-|    |    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22 -> 2.1.0 (c)
-|    |    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22 -> 2.1.0 (c)
+|    |    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22 -> 2.2.0 (c)
+|    |    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22 -> 2.2.0 (c)
 |    |    \--- org.jetbrains.kotlin:kotlin-stdlib-common:1.8.22 -> 2.2.0 (c)
 |    +--- com.google.errorprone:error_prone_annotations:2.15.0
 |    +--- androidx.activity:activity:1.8.0 (*)
@@ -561,12 +561,12 @@ releaseRuntimeClasspath - Runtime classpath of '/release'.
 +--- com.squareup.okhttp3:okhttp:4.12.0
 |    +--- com.squareup.okio:okio:3.6.0
 |    |    \--- com.squareup.okio:okio-jvm:3.6.0
-|    |         +--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.10 -> 2.1.0 (*)
+|    |         +--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.10 -> 2.2.0 (*)
 |    |         \--- org.jetbrains.kotlin:kotlin-stdlib-common:1.9.10 -> 2.2.0 (*)
-|    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.21 -> 2.1.0 (*)
+|    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.21 -> 2.2.0 (*)
 +--- com.squareup.okhttp3:logging-interceptor:4.12.0
 |    +--- com.squareup.okhttp3:okhttp:4.12.0 (*)
-|    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.21 -> 2.1.0 (*)
+|    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.21 -> 2.2.0 (*)
 +--- com.squareup.retrofit2:retrofit:2.9.0
 |    \--- com.squareup.okhttp3:okhttp:3.14.9 -> 4.12.0 (*)
 +--- com.squareup.retrofit2:converter-gson:2.9.0
@@ -574,7 +574,14 @@ releaseRuntimeClasspath - Runtime classpath of '/release'.
 |    \--- com.google.code.gson:gson:2.8.5 -> 2.10.1
 +--- com.google.code.gson:gson:2.10.1
 +--- commons-io:commons-io:2.11.0
-\--- org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5
++--- androidx.security:security-crypto:1.0.0
+|    +--- androidx.annotation:annotation:1.1.0 -> 1.6.0 (*)
+|    \--- com.google.crypto.tink:tink-android:1.5.0
++--- org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5
++--- org.jetbrains.kotlin:kotlin-stdlib:2.2.0 (c)
++--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.2.0 (c)
++--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.2.0 (c)
+\--- org.jetbrains.kotlin:kotlin-stdlib-common:2.2.0 (c)
 
 (c) - A dependency constraint, not a dependency. The dependency affected by the constraint occurs elsewhere in the tree.
 (*) - Indicates repeated occurrences of a transitive dependency subtree. Gradle expands transitive dependency subtrees only once per project; repeat occurrences only display the root of the subtree, followed by this annotation.

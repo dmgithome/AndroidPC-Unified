@@ -1,11 +1,13 @@
 package com.hzmct.androidpc.rfid.network;
 
 import android.content.Context;
-import android.util.Log;
+import com.hzmct.androidpc.common.log.AppLog;
 
 import com.hzmct.androidpc.common.manager.SessionManager;
 import com.hzmct.androidpc.common.network.NetworkConfig;
 import com.hzmct.androidpc.rfid.network.model.StockResult;
+import com.hzmct.androidpc.common.network.HttpClientProvider;
+import com.hzmct.androidpc.common.network.ErrorMapper;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -32,13 +34,8 @@ public class StockApiClient {
     public StockApiClient(Context ctx) {
         this.context = ctx.getApplicationContext();
         this.netCfg = NetworkConfig.getInstance(context);
-        this.http = new OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .writeTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(15, TimeUnit.SECONDS)
-                .callTimeout(20, TimeUnit.SECONDS)
-                .retryOnConnectionFailure(true)
-                .build();
+        // 业务接口需要携带鉴权头
+        this.http = HttpClientProvider.getInstance(context).get(true);
     }
 
     public StockResult queryByBarcode(String rfid) throws IOException, JSONException {
@@ -78,10 +75,10 @@ public class StockApiClient {
 
         Response resp = http.newCall(rb.build()).execute();
         if (!resp.isSuccessful()) {
-            throw new IOException("HTTP " + resp.code() + ": " + resp.message());
+            throw new IOException(ErrorMapper.mapHttp(resp.code(), resp.message()));
         }
         String respStr = resp.body() != null ? resp.body().string() : "";
-        Log.d(TAG, "resp=" + respStr);
+        AppLog.d(TAG, "resp=" + respStr);
 
         return parseBatch(respStr);
     }

@@ -105,6 +105,34 @@ public class SmartLockCommandSender {
         } catch (Throwable t) { return Result.fail("异常:" + t.getMessage()); }
     }
 
+    /**
+     * 发送“开门”指令
+     * 说明：
+     * - 复用业务侧在控制页的下行格式：cmd=configLock + action=open。
+     * - 最小字段集合，避免无意覆盖其他配置。
+     * - 仅发布，不做UI提示，由调用方决定后续处理；内部仅确保订阅设备上行主题。
+     */
+    public Result openDoor() {
+        try {
+            if (!isConnected()) return Result.fail("MQTT未连接，开门指令未发送");
+            String gw = getGatewayId(); if (TextUtils.isEmpty(gw)) return Result.fail("缺少网关ID");
+            String lock = getLockId(); if (TextUtils.isEmpty(lock)) return Result.fail("缺少锁ID");
+
+            JSONObject obj = new JSONObject();
+            obj.put("cmd", "configLock");
+            obj.put("clientId", gw);
+            obj.put("lockId", lock);
+            obj.put("action", "open");
+            obj.put("id", newMsgId());
+
+            boolean ok = mqtt.publishMessage(ensureTopicDown(gw), obj.toString(), 1);
+            ensureSubscribed(ensureTopicUp(gw));
+            return ok ? Result.ok("已下发开门指令") : Result.fail("发布失败");
+        } catch (Throwable t) {
+            return Result.fail("异常:" + t.getMessage());
+        }
+    }
+
     public Result authorizeFinger(String user8Hex, String featureHex) {
         try {
             if (!isConnected()) return Result.fail("请先连接到网关");
@@ -145,4 +173,3 @@ public class SmartLockCommandSender {
         } catch (Throwable t) { return Result.fail("异常:" + t.getMessage()); }
     }
 }
-

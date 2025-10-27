@@ -135,9 +135,17 @@
     <string name="network_settings_api_hint">API服务器地址</string>
     <string name="network_settings_status_unset">未配置</string>
     <string name="network_settings_test">测试连接</string>
+    <string name="network_settings_test_endpoint">/api/v1/system/util/version</string>
+    <string name="network_settings_test_endpoint_label">测试接口路径：%1$s</string>
+    <string name="network_settings_test_endpoint_full">当前检测URL：%1$s</string>
 
     <!-- 通用动作扩展 -->
     <string name="common_save">保存</string>
+    <!-- 无障碍描述 -->
+    <string name="desc_app_logo">应用 Logo</string>
+    <string name="desc_status_icon">状态图标</string>
+    <string name="desc_user_avatar">用户头像</string>
+    <string name="desc_more">更多</string>
     <string name="common_reset">重置</string>
     <string name="common_copy">复制</string>
     <string name="common_restart">重启</string>

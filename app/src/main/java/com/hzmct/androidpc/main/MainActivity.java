@@ -19,6 +19,7 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.navigation.NavigationView;
@@ -339,6 +340,17 @@ public class MainActivity extends BaseActivity {
             updateSmartLockStatus(view);
             updateOfflineBanner(view);
             updateStatusIcons(view);
+
+            // 订阅集中状态仓库（Repository → LiveData），统一驱动主页状态更新
+            try {
+                com.hzmct.androidpc.common.status.StatusViewModel vm =
+                        new ViewModelProvider(requireActivity()).get(com.hzmct.androidpc.common.status.StatusViewModel.class);
+                vm.getStatus().observe(getViewLifecycleOwner(), s -> {
+                    updateSmartLockStatus(view);
+                    updateOfflineBanner(view);
+                    updateStatusIcons(view);
+                });
+            } catch (Throwable ignore) {}
         }
 
         private final android.content.BroadcastReceiver smartLockStatusReceiver = new android.content.BroadcastReceiver() {

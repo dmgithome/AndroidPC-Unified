@@ -1,11 +1,12 @@
 package com.hzmct.androidpc.lock.util;
 
 import android.util.Log;
+import android.content.SharedPreferences;
+import android.text.TextUtils;
 
 import org.eclipse.paho.client.mqttv3.IMqttActionListener;
 import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken;
 import org.eclipse.paho.client.mqttv3.IMqttToken;
-import org.eclipse.paho.client.mqttv3.MqttCallback;
 import org.eclipse.paho.client.mqttv3.MqttClient;
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
 import org.eclipse.paho.client.mqttv3.MqttException;
@@ -16,9 +17,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Iterator;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import org.json.JSONObject;
+import com.hzmct.androidpc.common.AndroidPCApplication;
+import com.hzmct.androidpc.common.util.SecurePrefs;
 
 /**
  * MQTT客户端管理器
@@ -152,6 +157,7 @@ public class SimpleMqttClientManager {
             }
         }
         Log.i(TAG, "Removed subscriptions by prefix: " + prefix);
+        persistSubscriptions();
     }
 
     /** 允许在Activity重建时重绑回调 */
@@ -190,14 +196,16 @@ public class SimpleMqttClientManager {
      * 生成符合MQTT协议规范的Client ID
      */
     private String generateValidClientId() {
-        long timestamp = System.currentTimeMillis() / 1000;
-        String shortId = "android_" + String.valueOf(timestamp).substring(6);
-        
-        if (shortId.length() > 23) {
-            shortId = shortId.substring(0, 23);
+        // 生成仅由字母数字组成、长度≤23 的 ClientId，避免与 Broker 校验冲突
+        long ts = System.currentTimeMillis() / 1000L;
+        String s = String.valueOf(ts);
+        // 取后6位时间片，组合 "android" 前缀，确保全字母数字
+        String tail = s.substring(Math.max(0, s.length() - 6));
+        String id = "android" + tail; // 例如 android123456
+        if (id.length() > 23) {
+            id = id.substring(0, 23);
         }
-        
-        return shortId;
+        return id;
     }
     
     /**
@@ -269,7 +277,8 @@ public class SimpleMqttClientManager {
                             if (reconnect) {
                                 // 自动重连成功：恢复本地状态并通知上层
                                 isConnected = true;
-                                // 无论是否使用 clean session，均根据本地订阅表进行一次重订阅，确保UI期望一致
+                                // 恢复持久化订阅并重订阅，确保UI期望一致
+                                try { restoreSubscriptions(); } catch (Throwable ignore) {}
                                 try { resubscribeTopics(); } catch (Throwable t) { Log.w(TAG, "Auto-resubscribe after reconnect failed", t); }
 
                                 try { if (mqttCallback != null) mqttCallback.onConnected(); } catch (Throwable t) { Log.w(TAG, "Primary onConnected (reconnect) error", t); }
@@ -375,7 +384,8 @@ public class SimpleMqttClientManager {
                     isConnected = true;
                 }
                 
-                // 初次连接成功后，根据本地订阅表进行重订阅（与是否 clean session 无关）
+                // 初次连接成功：先恢复持久化的订阅表，再统一重订阅（与 clean session 无关）
+                try { restoreSubscriptions(); } catch (Throwable ignore) {}
                 resubscribeTopics();
                 
                 Log.i(TAG, "MQTT connection established successfully");
@@ -433,6 +443,7 @@ public class SimpleMqttClientManager {
         try {
             mqttClient.subscribe(topic, qos);
             subscriptions.put(topic, qos);
+            persistSubscriptions();
             Log.i(TAG, "Subscribed to topic: " + topic + " (QoS: " + qos + ")");
             // 通知订阅成功
             try { if (mqttCallback != null) mqttCallback.onSubscribeSuccess(topic, qos); } catch (Throwable ignore) {}
@@ -446,6 +457,42 @@ public class SimpleMqttClientManager {
             Log.e(TAG, "Failed to subscribe to topic: " + topic, e);
             try { if (mqttCallback != null) mqttCallback.onError("Subscription failed for " + topic + ": " + e.getMessage()); } catch (Throwable ignore) {}
             return false;
+        }
+    }
+
+    /** 将当前订阅表快照持久化到加密SP（MqttClientPrefs/subscriptions_json）。 */
+    private void persistSubscriptions() {
+        try {
+            JSONObject obj = new JSONObject();
+            for (Map.Entry<String, Integer> e : subscriptions.entrySet()) {
+                obj.put(e.getKey(), e.getValue());
+            }
+            SharedPreferences sp = SecurePrefs.get(AndroidPCApplication.getContext(), "MqttClientPrefs");
+            sp.edit().putString("subscriptions_json", obj.toString()).apply();
+        } catch (Throwable ignore) {
+        }
+    }
+
+    /** 从加密SP恢复订阅表到内存，并在已连接时补订阅缺失主题。 */
+    private void restoreSubscriptions() {
+        try {
+            SharedPreferences sp = SecurePrefs.get(AndroidPCApplication.getContext(), "MqttClientPrefs");
+            String json = sp.getString("subscriptions_json", "");
+            if (TextUtils.isEmpty(json)) return;
+            JSONObject obj = new JSONObject(json);
+            Iterator<String> keys = obj.keys();
+            while (keys.hasNext()) {
+                String topic = keys.next();
+                int qos = obj.optInt(topic, 1);
+                Integer existing = subscriptions.get(topic);
+                if (existing == null || existing != qos) {
+                    subscriptions.put(topic, qos);
+                    if (isConnected && mqttClient != null) {
+                        try { mqttClient.subscribe(topic, qos); } catch (Throwable ignore) {}
+                    }
+                }
+            }
+        } catch (Throwable ignore) {
         }
     }
 
@@ -466,6 +513,7 @@ public class SimpleMqttClientManager {
         try {
             mqttClient.unsubscribe(topic);
             subscriptions.remove(topic);
+            persistSubscriptions();
             Log.i(TAG, "Unsubscribed from topic: " + topic);
             // 通知取消订阅成功
             try { if (mqttCallback != null) mqttCallback.onUnsubscribeSuccess(topic); } catch (Throwable ignore) {}

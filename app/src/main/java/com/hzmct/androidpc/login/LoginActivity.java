@@ -18,6 +18,7 @@ import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.hzmct.androidpc.R;
+import com.hzmct.androidpc.BuildConfig;
 import com.hzmct.androidpc.common.manager.SessionManager;
 import com.hzmct.androidpc.common.model.UserInfo;
 import com.hzmct.androidpc.common.model.UserRole;
@@ -208,37 +209,41 @@ public class LoginActivity extends BaseActivity {
      * 尝试本地管理员账户登录
      */
     private boolean attemptLocalLogin(String username, String password) {
-        // 本地管理员账户信息
-        String localAdminUsername = "admin";
-        String localAdminPassword = "admin123";
-        
-        if (localAdminUsername.equals(username) && localAdminPassword.equals(password)) {
-            // 创建本地管理员用户信息
-            UserInfo localAdmin = new UserInfo();
-            localAdmin.setUserId("local_admin_001");
-            localAdmin.setUsername(username);
-            localAdmin.setRealName("系统管理员");
-            localAdmin.setRole(UserRole.ADMIN);
-            localAdmin.setDepartment("系统管理");
-            localAdmin.setIsLocalAccount(true); // 标记为本地账户
-            
-            // 开始本地会话
-            sessionManager.startLocalSession(localAdmin);
-            
-            Log.i(TAG, "本地管理员登录成功: " + username);
-            
-            // 显示成功消息
-            Toast.makeText(this, "本地管理员登录成功", Toast.LENGTH_SHORT).show();
-            
-            // 语音提示已移除
-            
-            // 跳转到主界面
-            navigateToMainActivity();
-            finish();
-            
-            return true;
+        // Release 构建禁用本地管理员分支
+        if (!BuildConfig.ENABLE_LOCAL_ADMIN) return false;
+
+        try {
+            // 仅在 Debug 构建存在的调试类，通过反射避免在 Release 中产生强引用
+            Class<?> cls = Class.forName("com.hzmct.androidpc.login.LocalAdmin");
+            java.lang.reflect.Method match = cls.getMethod("match", String.class, String.class);
+            Boolean ok = (Boolean) match.invoke(null, username, password);
+            if (ok != null && ok) {
+                java.lang.reflect.Method create = cls.getMethod("createUser", String.class);
+                Object obj = create.invoke(null, username);
+                if (obj instanceof UserInfo) {
+                    UserInfo localAdmin = (UserInfo) obj;
+                    sessionManager.startLocalSession(localAdmin);
+                } else {
+                    // 兜底：本地构造用户对象
+                    UserInfo localAdmin = new UserInfo();
+                    localAdmin.setUserId("local_admin_001");
+                    localAdmin.setUsername(username);
+                    localAdmin.setRealName("系统管理员");
+                    localAdmin.setRole(UserRole.ADMIN);
+                    localAdmin.setDepartment("系统管理");
+                    localAdmin.setIsLocalAccount(true);
+                    sessionManager.startLocalSession(localAdmin);
+                }
+
+                Log.i(TAG, "本地管理员登录成功: " + username);
+                Toast.makeText(this, "本地管理员登录成功", Toast.LENGTH_SHORT).show();
+                navigateToMainActivity();
+                finish();
+                return true;
+            }
+        } catch (Throwable ignore) {
+            // 反射失败等情况一律视为不可用
         }
-        
         return false;
     }
     
@@ -398,6 +403,8 @@ public class LoginActivity extends BaseActivity {
      */
     private void handleErrorChanged(String errorMessage) {
         if (errorMessage != null && !errorMessage.isEmpty()) {
+            // 明确以 Toast 告知错误原因（同时保留页面内错误区域）
+            android.widget.Toast.makeText(this, errorMessage, android.widget.Toast.LENGTH_SHORT).show();
             showError(errorMessage);
         }
     }

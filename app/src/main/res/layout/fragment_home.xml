@@ -135,7 +135,8 @@
                         android:layout_alignParentTop="true"
                         android:layout_margin="@dimen/uiv2_spacing_8"
                         android:src="@drawable/ic_status_dot"
-                        android:tint="@android:color/darker_gray" />
+                        android:tint="@android:color/darker_gray"
+                        android:contentDescription="@string/desc_status_icon" />
                 </RelativeLayout>
 
             </androidx.cardview.widget.CardView>
@@ -185,7 +186,8 @@
                         android:layout_alignParentTop="true"
                         android:layout_margin="@dimen/uiv2_spacing_8"
                         android:src="@drawable/ic_status_dot"
-                        android:tint="@android:color/darker_gray" />
+                        android:tint="@android:color/darker_gray"
+                        android:contentDescription="@string/desc_status_icon" />
                 </RelativeLayout>
 
             </androidx.cardview.widget.CardView>
@@ -251,7 +253,8 @@
                         android:layout_alignParentTop="true"
                         android:layout_margin="@dimen/uiv2_spacing_8"
                         android:src="@drawable/ic_status_dot"
-                        android:tint="@android:color/darker_gray" />
+                        android:tint="@android:color/darker_gray"
+                        android:contentDescription="@string/desc_status_icon" />
                 </RelativeLayout>
 
             </androidx.cardview.widget.CardView>

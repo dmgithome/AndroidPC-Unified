@@ -45,6 +45,13 @@
             android:key="open_smartlock_thresholds"
             android:title="离线阈值设置（无弹窗）"
             android:summary="网关离线阈值、查询间隔、离线宽限" />
+
+        <!-- 新增：刷卡登录成功后自动开门（默认关闭） -->
+        <SwitchPreferenceCompat
+            android:key="auto_open_after_nfc_login"
+            android:title="刷卡登录后自动开门"
+            android:summary="开启后，使用实体卡登录成功将自动下发开门指令"
+            android:defaultValue="false" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="RFID">

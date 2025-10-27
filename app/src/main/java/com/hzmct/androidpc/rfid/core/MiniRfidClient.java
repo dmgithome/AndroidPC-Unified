@@ -94,7 +94,10 @@ public class MiniRfidClient {
         this.connectCallback = callback;
         new Thread(() -> {
             try {
-                boolean ok = client.openTcp(ip + ":" + port, 1000);
+                // 连接超时时间适当放宽到 5s，避免跨网段/设备唤醒较慢导致的误判
+                int timeoutMs = 5000;
+                Log.i(TAG, "openTcp to " + ip + ":" + port + ", timeoutMs=" + timeoutMs);
+                boolean ok = client.openTcp(ip + ":" + port, timeoutMs);
                 isConnected = ok;
                 if (ok) {
                     if (callback != null) mainHandler.post(() -> callback.onConnected("连接成功"));

@@ -60,7 +60,7 @@
                         android:layout_height="match_parent"
                         android:src="@android:drawable/sym_def_app_icon"
                         android:scaleType="centerCrop"
-                        android:contentDescription="应用Logo" />
+                        android:contentDescription="@string/desc_app_logo" />
 
                 </androidx.cardview.widget.CardView>
 

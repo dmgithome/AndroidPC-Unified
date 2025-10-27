@@ -10,7 +10,7 @@ import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.IBinder;
 import android.text.TextUtils;
-import android.util.Log;
+import com.hzmct.androidpc.common.log.AppLog;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
@@ -87,14 +87,14 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
             try {
                 if (KEY_GATEWAY_ID.equals(key)) {
                     String gw = getGatewayId();
-                    Log.i(TAG, "GatewayId changed: " + lastGatewayId + " -> " + gw);
+                    AppLog.i(TAG, "GatewayId changed: " + lastGatewayId + " -> " + gw);
                     resubscribeGatewayTopic(lastGatewayId, gw);
                     lastGatewayId = gw;
                 } else if (KEY_LOCK_ID.equals(key)) {
-                    Log.i(TAG, "LockId changed: " + getLockId());
+                    AppLog.i(TAG, "LockId changed: " + getLockId());
                     scheduler.execute(this::tickQueryLock);
                 }
-            } catch (Throwable t) { Log.w(TAG, "prefListener error", t); }
+            } catch (Throwable t) { AppLog.w(TAG, "prefListener error", t); }
         };
         sp().registerOnSharedPreferenceChangeListener(prefListener);
         // 监听报警设置变更广播
@@ -105,9 +105,7 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
             } else {
                 registerReceiver(settingsReceiver, ff);
             }
-        } catch (Throwable t) {
-            Log.w(TAG, "registerReceiver(settingsReceiver) failed", t);
-        }
+        } catch (Throwable t) { AppLog.w(TAG, "registerReceiver(settingsReceiver) failed", t); }
 
         // 立即尝试连接并订阅一次
         scheduler.execute(this::ensureMqttConnectedAndSubscribed);
@@ -115,7 +113,7 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
         // 定期执行日志清理（每6小时清一次）
         scheduler.scheduleAtFixedRate(() -> OnlineEventLogger.get(this).cleanupOldLogs(), 10_000, 6 * 60 * 60 * 1000L, TimeUnit.MILLISECONDS);
 
-        Log.i(TAG, "SmartLock gateway service created");
+        AppLog.i(TAG, "SmartLock gateway service created");
     }
 
     @Override
@@ -127,19 +125,17 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
     private void ensureMqttConnectedAndSubscribed() {
         try {
             if (mqtt == null) return;
-            Log.i(TAG, "ensureMqttConnectedAndSubscribed: connected=" + mqtt.isConnected());
+            AppLog.i(TAG, "ensureMqttConnectedAndSubscribed: connected=" + mqtt.isConnected());
             if (!mqtt.isConnected()) { mqtt.connectToBroker(); }
             String gw = getGatewayId();
-            Log.i(TAG, "ensureMqttConnectedAndSubscribed: gatewayId=" + gw);
+            AppLog.i(TAG, "ensureMqttConnectedAndSubscribed: gatewayId=" + gw);
             if (!TextUtils.isEmpty(gw)) {
                 String upTopic = "device/" + gw;
                 Map<String, Integer> subs = mqtt.getSubscriptions();
                 Integer qos = subs.get(upTopic);
                 if (qos == null) { mqtt.subscribeToTopic(upTopic, 1); }
             }
-        } catch (Throwable t) {
-            Log.w(TAG, "ensureMqttConnectedAndSubscribed error", t);
-        }
+        } catch (Throwable t) { AppLog.w(TAG, "ensureMqttConnectedAndSubscribed error", t); }
     }
 
     private void resubscribeGatewayTopic(String oldGw, String newGw) {
@@ -154,9 +150,7 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
                 if (mqtt.isConnected()) { mqtt.subscribeToTopic("device/" + newGw, 1); }
                 // 若未连接，连接成功后会按本地表恢复
             }
-        } catch (Throwable t) {
-            Log.w(TAG, "resubscribeGatewayTopic error", t);
-        }
+        } catch (Throwable t) { AppLog.w(TAG, "resubscribeGatewayTopic error", t); }
     }
 
     private void createForeground() {
@@ -187,14 +181,14 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
         try { if (scheduler != null) scheduler.shutdownNow(); } catch (Throwable ignored) {}
         try { if (prefListener != null) sp().unregisterOnSharedPreferenceChangeListener(prefListener); } catch (Throwable ignored) {}
         try { unregisterReceiver(settingsReceiver); } catch (Throwable ignore) {}
-        Log.i(TAG, "SmartLock gateway service destroyed");
+        AppLog.i(TAG, "SmartLock gateway service destroyed");
     }
 
     private final android.content.BroadcastReceiver settingsReceiver = new android.content.BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             if (intent == null) return;
             if ("com.hzmct.androidpc.ALERT_SETTINGS_CHANGED".equals(intent.getAction())) {
-                Log.i(TAG, "ALERT_SETTINGS_CHANGED received, reschedule query");
+                AppLog.i(TAG, "ALERT_SETTINGS_CHANGED received, reschedule query");
                 rescheduleQuery();
             }
         }
@@ -205,7 +199,7 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
             long interval = Math.max(5_000L, alertSettings.getLockQueryIntervalMs());
             if (queryTask != null) { try { queryTask.cancel(true); } catch (Throwable ignore) {} }
             queryTask = scheduler.scheduleAtFixedRate(this::tickQueryLock, 5_000, interval, TimeUnit.MILLISECONDS);
-        } catch (Throwable t) { Log.w(TAG, "rescheduleQuery failed", t); }
+        } catch (Throwable t) { AppLog.w(TAG, "rescheduleQuery failed", t); }
     }
 
     // ============ MQTT 回调 ============
@@ -232,7 +226,7 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
                         ack.put("id", hbId);
                         String down = "smartHouse/" + hbClient;
                         boolean ok = mqtt.publishMessage(down, ack.toString(), 1);
-                        Log.i(TAG, "Heartbeat ACK -> " + down + ", ok=" + ok);
+                        AppLog.i(TAG, "Heartbeat ACK -> " + down + ", ok=" + ok);
                         // 心跳到达视为网关在线
                         OnlineEventLogger.get(this).logGateway(true, "heartbeat", hbClient, getLockId());
                     }
@@ -259,14 +253,12 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
                 // 广播一次更新
                 broadcastStatus();
             }
-        } catch (Throwable t) {
-            Log.w(TAG, "onMessageReceived parse error", t);
-        }
+        } catch (Throwable t) { AppLog.w(TAG, "onMessageReceived parse error", t); }
     }
 
     @Override
     public void onConnected() {
-        Log.i(TAG, "MQTT connected (service)");
+        AppLog.i(TAG, "MQTT connected (service)");
         ensureMqttConnectedAndSubscribed();
         // 连接即认为网关可能在线，等待心跳确认
         broadcastStatus();
@@ -274,29 +266,29 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
 
     @Override
     public void onDisconnected() {
-        Log.w(TAG, "MQTT disconnected (service)");
+        AppLog.w(TAG, "MQTT disconnected (service)");
         setBoolean(KEY_GATEWAY_ONLINE, false);
         OnlineEventLogger.get(this).logMqtt(false, "disconnect");
         broadcastStatus();
     }
 
     @Override
-    public void onError(String error) { Log.w(TAG, "MQTT error: " + error); }
+    public void onError(String error) { AppLog.w(TAG, "MQTT error: " + error); }
 
     @Override
-    public void onSubscribeSuccess(String topic, int qos) { Log.i(TAG, "Subscribed: " + topic + " qos=" + qos); }
+    public void onSubscribeSuccess(String topic, int qos) { AppLog.i(TAG, "Subscribed: " + topic + " qos=" + qos); }
 
     @Override
-    public void onUnsubscribeSuccess(String topic) { Log.i(TAG, "Unsubscribed: " + topic); }
+    public void onUnsubscribeSuccess(String topic) { AppLog.i(TAG, "Unsubscribed: " + topic); }
 
     // ============ 周期任务 ============
     private void tickQueryLock() {
         try {
-            if (mqtt == null || !mqtt.isConnected()) { Log.d(TAG, "tickQueryLock skipped: mqtt not connected"); return; }
+            if (mqtt == null || !mqtt.isConnected()) { AppLog.d(TAG, "tickQueryLock skipped: mqtt not connected"); return; }
             String gw = getGatewayId();
             String lockId = getLockId();
-            if (TextUtils.isEmpty(gw)) { Log.d(TAG, "tickQueryLock skipped: empty gatewayId"); return; }
-            if (TextUtils.isEmpty(lockId)) { Log.d(TAG, "tickQueryLock skipped: empty lockId"); return; }
+            if (TextUtils.isEmpty(gw)) { AppLog.d(TAG, "tickQueryLock skipped: empty gatewayId"); return; }
+            if (TextUtils.isEmpty(lockId)) { AppLog.d(TAG, "tickQueryLock skipped: empty lockId"); return; }
 
             String down = "smartHouse/" + gw;
             JSONObject req = new JSONObject();
@@ -305,10 +297,8 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
             req.put("lockId", lockId);
             req.put("id", String.valueOf(System.currentTimeMillis()));
             boolean ok = mqtt.publishMessage(down, req.toString(), 1);
-            Log.i(TAG, "Periodic lockInfo -> " + down + " lockId=" + lockId + ", ok=" + ok);
-        } catch (Throwable t) {
-            Log.w(TAG, "tickQueryLock error", t);
-        }
+            AppLog.i(TAG, "Periodic lockInfo -> " + down + " lockId=" + lockId + ", ok=" + ok);
+        } catch (Throwable t) { AppLog.w(TAG, "tickQueryLock error", t); }
     }
 
     private void tickFlushStatus() {
@@ -337,9 +327,7 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
             try { OnlineEventLogger.get(this).refreshAlert(); } catch (Throwable ignore) {}
 
             broadcastStatus();
-        } catch (Throwable t) {
-            Log.w(TAG, "tickFlushStatus error", t);
-        }
+        } catch (Throwable t) { AppLog.w(TAG, "tickFlushStatus error", t); }
     }
 
     private void detectAndLogStatusChange(boolean previous, boolean current, boolean isGateway, String cause) {
@@ -361,7 +349,7 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
                     // 声音由 OnlineEventLogger 的心跳提示管理器统一处理
                 }
             }
-        } catch (Throwable t) { Log.w(TAG, "detectAndLogStatusChange error", t); }
+        } catch (Throwable t) { AppLog.w(TAG, "detectAndLogStatusChange error", t); }
     }
 
     // 移除本地写文件/清理方法，统一移交给 OnlineEventLogger

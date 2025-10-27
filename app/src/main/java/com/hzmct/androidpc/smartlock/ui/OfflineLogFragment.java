@@ -12,6 +12,7 @@ import androidx.fragment.app.Fragment;
 import androidx.cardview.widget.CardView;
 
 import com.hzmct.androidpc.R;
+import com.google.android.material.materialswitch.MaterialSwitch;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -136,9 +137,9 @@ public class OfflineLogFragment extends Fragment implements View.OnClickListener
 
     private void initSettingsUI(@NonNull View root) {
         com.hzmct.androidpc.settings.AlertSettings as = new com.hzmct.androidpc.settings.AlertSettings(requireContext());
-        android.widget.Switch swSound = root.findViewById(R.id.sw_sound);
-        android.widget.Switch swContinuous = root.findViewById(R.id.sw_continuous);
-        android.widget.Switch swBanner = root.findViewById(R.id.sw_banner);
+        MaterialSwitch swSound = root.findViewById(R.id.sw_sound);
+        MaterialSwitch swContinuous = root.findViewById(R.id.sw_continuous);
+        MaterialSwitch swBanner = root.findViewById(R.id.sw_banner);
         android.widget.SeekBar sbVolume = root.findViewById(R.id.sb_volume);
         TextView tvVolume = root.findViewById(R.id.tv_volume);
         android.widget.EditText etDays = root.findViewById(R.id.et_days);
@@ -202,4 +203,3 @@ public class OfflineLogFragment extends Fragment implements View.OnClickListener
         try { String s = et.getText()==null?null:et.getText().toString().trim(); return s==null||s.isEmpty()?def:Integer.parseInt(s); } catch (Throwable t) { return def; }
     }
 }
-

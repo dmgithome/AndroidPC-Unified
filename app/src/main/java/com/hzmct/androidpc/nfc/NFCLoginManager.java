@@ -15,6 +15,7 @@ import com.hzmct.androidpc.common.model.UserInfo;
 import com.hzmct.androidpc.common.model.UserRole;
 import com.hzmct.androidpc.common.network.NetworkAuthService;
 import com.hzmct.androidpc.login.LoginActivity;
+import com.hzmct.androidpc.smartlock.bridge.SmartLockCommandSender;
 import com.hzmct.androidpc.main.MainActivity;
 
 import java.net.NetworkInterface;
@@ -43,6 +44,10 @@ public class NFCLoginManager {
     
     // 用户反馈机制
     private Vibrator vibrator;
+
+    // 自动开门防抖：限制极短时间内重复触发（不等同于冷却时间）
+    private final java.util.concurrent.atomic.AtomicLong lastAutoOpenAtMs = new java.util.concurrent.atomic.AtomicLong(0L);
+    private static final long AUTO_OPEN_DEBOUNCE_MS = 1000L; // 1秒内只允许一次下发
     
     private NFCLoginManager(Context context) {
         this.context = context.getApplicationContext();
@@ -210,10 +215,13 @@ public class NFCLoginManager {
                         sessionManager.startSession(userInfo);
                         
                         LogUtils.i(TAG, "NFC自动登录成功: " + userInfo.getUsername());
-                        
+
                         // 提供成功反馈
                         provideLoginSuccessFeedback(userInfo.getUsername());
-                        
+
+                        // 如开启“刷卡登录后自动开门”，尝试下发开门指令（无UI提示，失败仅记日志）
+                        maybeAutoOpenAfterNfcSuccess();
+
                         // 跳转到主界面
                         navigateToMainActivity();
                         
@@ -234,6 +242,49 @@ public class NFCLoginManager {
                 });
             }
         });
+    }
+
+    /**
+     * NFC登录成功后的自动开门尝试（遵循设置与防抖）
+     * 说明：
+     * - 默认关闭；仅当 SmartLockPrefs.auto_open_after_nfc_login==true 时触发。
+     * - 防抖窗口1秒，避免重复触发；不影响正常登录流程。
+     * - 仅记录日志，不做任何UI提示。
+     */
+    private void maybeAutoOpenAfterNfcSuccess() {
+        try {
+            android.content.SharedPreferences sl = context.getSharedPreferences("SmartLockPrefs", Context.MODE_PRIVATE);
+            boolean enabled = sl.getBoolean("auto_open_after_nfc_login", false);
+            if (!enabled) {
+                LogUtils.i(TAG, "自动开门：设置未开启，跳过");
+                return;
+            }
+
+            long now = System.currentTimeMillis();
+            long last = lastAutoOpenAtMs.get();
+            if (now - last < AUTO_OPEN_DEBOUNCE_MS) {
+                LogUtils.w(TAG, "自动开门：防抖生效，忽略本次触发");
+                return;
+            }
+            lastAutoOpenAtMs.set(now);
+
+            // 异步发布，避免阻塞主线程
+            new Thread(() -> {
+                try {
+                    SmartLockCommandSender sender = new SmartLockCommandSender(context);
+                    SmartLockCommandSender.Result r = sender.openDoor();
+                    if (r.ok) {
+                        LogUtils.i(TAG, "自动开门：指令已下发");
+                    } else {
+                        LogUtils.w(TAG, "自动开门失败：" + r.message);
+                    }
+                } catch (Throwable t) {
+                    LogUtils.e(TAG, "自动开门异常: " + t.getMessage());
+                }
+            }, "auto-open-door").start();
+        } catch (Throwable t) {
+            LogUtils.e(TAG, "自动开门流程异常", t);
+        }
     }
     
     /**

@@ -26,9 +26,17 @@ android {
     }
 
     buildTypes {
+        debug {
+            // 开启本地管理员登录（仅用于开发调试）
+            buildConfigField "boolean", "ENABLE_LOCAL_ADMIN", "true"
+        }
         release {
-            minifyEnabled false
+            // 启用R8代码压缩与资源收缩，降低包体并提升安全性
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // 发布版本禁用本地管理员登录
+            buildConfigField "boolean", "ENABLE_LOCAL_ADMIN", "false"
         }
     }
     
@@ -61,6 +69,8 @@ android {
     }
     
     buildFeatures {
+        // 使用了 buildConfigField，需显式启用 BuildConfig 生成（AGP 8+ 默认关闭）
+        buildConfig true
         viewBinding true
         dataBinding true
     }
@@ -75,6 +85,7 @@ dependencies {
         implementation("org.jetbrains.kotlin:kotlin-stdlib:2.2.0")
         implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.2.0")
         implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.2.0")
+        implementation("org.jetbrains.kotlin:kotlin-stdlib-common:2.2.0")
     }
 
     implementation 'androidx.core:core-ktx:1.10.1'
@@ -109,6 +120,9 @@ dependencies {
     
     // 文件操作库
     implementation 'commons-io:commons-io:2.11.0'
+
+    // 安全加密存储
+    implementation 'androidx.security:security-crypto:1.0.0'
     
     // 串口通信依赖 - 使用本地serialport.aar库
     implementation files('libs/serialport.aar')

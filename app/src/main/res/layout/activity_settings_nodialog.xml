@@ -175,14 +175,14 @@
                 android:id="@+id/btn_cancel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="取消"
+                android:text="@string/common_cancel"
                 style="@style/Widget.AndroidPCV2.Button.Tonal" />
             <View android:layout_width="@dimen/uiv2_spacing_8" android:layout_height="@dimen/uiv2_stroke_1" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_save"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="保存"
+                android:text="@string/common_save"
                 style="@style/Widget.AndroidPCV2.Button.Primary" />
         </LinearLayout>
 

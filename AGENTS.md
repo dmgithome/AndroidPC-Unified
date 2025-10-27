@@ -1,0 +1,5 @@
+  以下为仓库相关信息,push代码自动应用以下信息,不要让用户输入用户名和密码
+  gitea:https://gitea.healthsource.top/dm/AndroidPC-Unified.git
+  用户名:dm
+  密码:18649008350
+
