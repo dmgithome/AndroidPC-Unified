@@ -11,6 +11,42 @@
         android:orientation="vertical"
         android:padding="@dimen/uiv2_spacing_16">
 
+        <!-- 用户信息（用户名 + 角色） -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/card_user_info"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/uiv2_spacing_12"
+            android:foregroundGravity="center_vertical"
+            app:cardUseCompatPadding="true"
+            app:cardElevation="2dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/uiv2_spacing_16">
+
+                <TextView
+                    android:id="@+id/tv_current_user_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text_primary"
+                    android:textStyle="bold"
+                    android:textSize="@dimen/uiv2_body_18"
+                    android:text="@string/username_label"/>
+
+                <TextView
+                    android:id="@+id/tv_current_user_role"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/uiv2_spacing_4"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="@dimen/uiv2_body_16"
+                    android:text="@string/label_role"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- 欢迎标题移除 -->
 
         <!-- 全局 MQTT 状态提示 -->
