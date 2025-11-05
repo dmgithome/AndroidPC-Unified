@@ -33,7 +33,7 @@ adb shell am start-foreground-service -n com.hzmct.androidpc/.smartlock.service.
 
 ### 关键参数（AlertSettings）
 - 网关离线阈值（ms）：`gw_offline_ms`（默认 60000）
-- 锁查询间隔（ms）：`lock_query_interval_ms`（默认 60000）
+- 锁查询间隔（分钟）：`lock_query_interval_min`（默认 10）
 - 锁离线宽限（ms）：`lock_offline_grace_ms`（默认 10000）
 - 统一离线报警延时（s）：`offline_alert_delay_sec`（默认 10）
 - RFID 心跳轮询间隔（s）：`rfid_heartbeat_interval_sec`（默认 60）

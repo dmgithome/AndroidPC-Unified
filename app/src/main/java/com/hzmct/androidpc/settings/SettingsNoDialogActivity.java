@@ -18,7 +18,7 @@ public class SettingsNoDialogActivity extends AppCompatActivity {
     private TextInputEditText etSystemName,
             etGatewayId, etLockId,
             etRetentionDays, etOfflineDelaySec,
-            etGwOfflineSec, etLockQuerySec, etLockGraceSec,
+            etGwOfflineSec, etLockQueryMin, etLockGraceSec,
             etRfidHeartbeatSec,
             etMqttBroker, etMqttUser, etMqttPass, etMqttClientId;
 
@@ -38,7 +38,7 @@ public class SettingsNoDialogActivity extends AppCompatActivity {
         etRetentionDays = findViewById(R.id.et_retention_days);
         etOfflineDelaySec = findViewById(R.id.et_offline_delay_sec);
         etGwOfflineSec = findViewById(R.id.et_gw_offline_sec);
-        etLockQuerySec = findViewById(R.id.et_lock_query_sec);
+        etLockQueryMin = findViewById(R.id.et_lock_query_min);
         etLockGraceSec = findViewById(R.id.et_lock_grace_sec);
         etRfidHeartbeatSec = findViewById(R.id.et_rfid_heartbeat_sec);
         etMqttBroker = findViewById(R.id.et_mqtt_broker);
@@ -50,7 +50,7 @@ public class SettingsNoDialogActivity extends AppCompatActivity {
         etRetentionDays.setInputType(InputType.TYPE_CLASS_NUMBER);
         etOfflineDelaySec.setInputType(InputType.TYPE_CLASS_NUMBER);
         etGwOfflineSec.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etLockQuerySec.setInputType(InputType.TYPE_CLASS_NUMBER);
+        etLockQueryMin.setInputType(InputType.TYPE_CLASS_NUMBER);
         etLockGraceSec.setInputType(InputType.TYPE_CLASS_NUMBER);
         etRfidHeartbeatSec.setInputType(InputType.TYPE_CLASS_NUMBER);
         etMqttBroker.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
@@ -75,7 +75,7 @@ public class SettingsNoDialogActivity extends AppCompatActivity {
             etGatewayId.setText(sl.getString("gateway_id", ""));
             etLockId.setText(sl.getString("lock_id", ""));
             etGwOfflineSec.setText(String.valueOf(as.getGatewayHeartbeatOfflineMs() / 1000));
-            etLockQuerySec.setText(String.valueOf(as.getLockQueryIntervalMs() / 1000));
+            etLockQueryMin.setText(String.valueOf(as.getLockQueryIntervalMinutes()));
             etLockGraceSec.setText(String.valueOf(as.getLockOfflineGraceMs() / 1000));
 
             // RFID
@@ -103,7 +103,7 @@ public class SettingsNoDialogActivity extends AppCompatActivity {
             as.setRetentionDays(i(etRetentionDays, 3));
             as.setOfflineAlertDelaySec(i(etOfflineDelaySec, 10));
             as.setGatewayHeartbeatOfflineMs(i(etGwOfflineSec, 60) * 1000L);
-            as.setLockQueryIntervalMs(i(etLockQuerySec, 60) * 1000L);
+            as.setLockQueryIntervalMinutes(i(etLockQueryMin, 10));
             as.setLockOfflineGraceMs(i(etLockGraceSec, 10) * 1000L);
             as.setRfidHeartbeatIntervalSec(i(etRfidHeartbeatSec, 60));
 

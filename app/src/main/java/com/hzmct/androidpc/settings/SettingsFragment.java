@@ -65,6 +65,23 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 return true;
             });
         }
+
+        // 刷卡验证通过后开门（默认关闭）：写入 SmartLockPrefs
+        SwitchPreferenceCompat openOnVerify = findPreference("open_on_card_verify_success");
+        if (openOnVerify != null) {
+            try {
+                boolean def = false;
+                android.content.SharedPreferences sl = getSmartLockSp();
+                if (!sl.contains("open_on_card_verify_success")) {
+                    sl.edit().putBoolean("open_on_card_verify_success", def).apply();
+                }
+            } catch (Throwable ignore) {}
+            openOnVerify.setOnPreferenceChangeListener((p, v) -> {
+                boolean enabled = (Boolean) v;
+                getSmartLockSp().edit().putBoolean("open_on_card_verify_success", enabled).apply();
+                return true;
+            });
+        }
         Preference openRfidThres = findPreference("open_rfid_thresholds");
         if (openRfidThres != null) openRfidThres.setOnPreferenceClickListener(p -> { startActivity(new android.content.Intent(requireContext(), SettingsNoDialogActivity.class)); return true; });
 

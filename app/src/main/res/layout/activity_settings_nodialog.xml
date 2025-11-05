@@ -85,10 +85,10 @@
         <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="锁查询间隔(秒)"
+            android:hint="锁查询间隔(分钟)"
             style="@style/Widget.AndroidPCV2.TextInputLayout.Filled">
             <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/et_lock_query_sec"
+                android:id="@+id/et_lock_query_min"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content" />
         </com.google.android.material.textfield.TextInputLayout>

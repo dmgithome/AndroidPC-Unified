@@ -52,6 +52,13 @@
             android:title="刷卡登录后自动开门"
             android:summary="开启后，使用实体卡登录成功将自动下发开门指令"
             android:defaultValue="false" />
+
+        <!-- 新增：刷卡验证通过后开门（默认关闭） -->
+        <SwitchPreferenceCompat
+            android:key="open_on_card_verify_success"
+            android:title="刷卡验证通过后开门"
+            android:summary="开启后，已登录状态下每次刷卡验证通过均下发开门指令（含1秒防抖）"
+            android:defaultValue="false" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="RFID">

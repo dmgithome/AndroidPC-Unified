@@ -71,7 +71,7 @@
                     </LinearLayout>
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="@dimen/spacing_small">
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_lock_query_interval" android:textSize="@dimen/uiv2_body_16"/>
-                        <EditText android:id="@+id/et_lock_query_sec" android:layout_width="0dp" android:layout_height="wrap_content" android:minHeight="@dimen/uiv2_control_56" android:layout_weight="1" android:inputType="number" android:hint="@string/offline_hint_sec_60" android:textSize="@dimen/uiv2_body_16"/>
+                        <EditText android:id="@+id/et_lock_query_min" android:layout_width="0dp" android:layout_height="wrap_content" android:minHeight="@dimen/uiv2_control_56" android:layout_weight="1" android:inputType="number" android:hint="@string/offline_hint_min_10" android:textSize="@dimen/uiv2_body_16"/>
                     </LinearLayout>
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="@dimen/spacing_small">
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/offline_lock_grace" android:textSize="@dimen/uiv2_body_16"/>

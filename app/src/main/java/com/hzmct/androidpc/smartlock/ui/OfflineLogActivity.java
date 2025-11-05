@@ -27,7 +27,7 @@ public class OfflineLogActivity extends AppCompatActivity implements View.OnClic
     // settings
     private android.widget.CompoundButton swSound, swContinuous, swBanner;
     private android.widget.SeekBar sbVolume; private TextView tvVolume;
-    private android.widget.EditText etDays, etGwSec, etLockQuerySec, etLockGraceSec, etAlertDelaySec, etRfidHeartbeatSec;
+    private android.widget.EditText etDays, etGwSec, etLockQueryMin, etLockGraceSec, etAlertDelaySec, etRfidHeartbeatSec;
 
     @Override protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -58,7 +58,7 @@ public class OfflineLogActivity extends AppCompatActivity implements View.OnClic
         swBanner = findViewById(R.id.sw_banner);
         sbVolume = findViewById(R.id.sb_volume); tvVolume = findViewById(R.id.tv_volume);
         etDays = findViewById(R.id.et_days); etGwSec = findViewById(R.id.et_gw_offline_sec);
-        etLockQuerySec = findViewById(R.id.et_lock_query_sec); etLockGraceSec = findViewById(R.id.et_lock_grace_sec);
+        etLockQueryMin = findViewById(R.id.et_lock_query_min); etLockGraceSec = findViewById(R.id.et_lock_grace_sec);
         etAlertDelaySec = findViewById(R.id.et_alert_delay_sec);
         etRfidHeartbeatSec = findViewById(R.id.et_rfid_heartbeat_sec);
         initSettingsUI();
@@ -158,7 +158,7 @@ public class OfflineLogActivity extends AppCompatActivity implements View.OnClic
         int vol = as.getSoundVolumePercent(); sbVolume.setProgress(vol); tvVolume.setText(vol + "%");
         etDays.setText(String.valueOf(as.getRetentionDays()));
         etGwSec.setText(String.valueOf(as.getGatewayHeartbeatOfflineMs()/1000));
-        etLockQuerySec.setText(String.valueOf(as.getLockQueryIntervalMs()/1000));
+        etLockQueryMin.setText(String.valueOf(as.getLockQueryIntervalMinutes()));
         etLockGraceSec.setText(String.valueOf(as.getLockOfflineGraceMs()/1000));
         if (etAlertDelaySec != null) etAlertDelaySec.setText(String.valueOf(as.getOfflineAlertDelaySec()));
         if (etRfidHeartbeatSec != null) etRfidHeartbeatSec.setText(String.valueOf(as.getRfidHeartbeatIntervalSec()));
@@ -175,7 +175,7 @@ public class OfflineLogActivity extends AppCompatActivity implements View.OnClic
                 as.setSoundVolumePercent(sbVolume.getProgress());
                 as.setRetentionDays(parseInt(etDays, 3));
                 as.setGatewayHeartbeatOfflineMs(parseInt(etGwSec, 60) * 1000L);
-                as.setLockQueryIntervalMs(parseInt(etLockQuerySec, 60) * 1000L);
+                as.setLockQueryIntervalMinutes(parseInt(etLockQueryMin, 10));
                 as.setLockOfflineGraceMs(parseInt(etLockGraceSec, 10) * 1000L);
                 as.setOfflineAlertDelaySec(parseInt(etAlertDelaySec, 10));
                 as.setRfidHeartbeatIntervalSec(parseInt(etRfidHeartbeatSec, 60));

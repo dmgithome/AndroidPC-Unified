@@ -144,7 +144,7 @@ public class OfflineLogFragment extends Fragment implements View.OnClickListener
         TextView tvVolume = root.findViewById(R.id.tv_volume);
         android.widget.EditText etDays = root.findViewById(R.id.et_days);
         android.widget.EditText etGwSec = root.findViewById(R.id.et_gw_offline_sec);
-        android.widget.EditText etLockQuerySec = root.findViewById(R.id.et_lock_query_sec);
+        android.widget.EditText etLockQueryMin = root.findViewById(R.id.et_lock_query_min);
         android.widget.EditText etLockGraceSec = root.findViewById(R.id.et_lock_grace_sec);
         android.widget.EditText etAlertDelaySec = root.findViewById(R.id.et_alert_delay_sec);
         android.widget.EditText etRfidHeartbeatSec = root.findViewById(R.id.et_rfid_heartbeat_sec);
@@ -154,7 +154,7 @@ public class OfflineLogFragment extends Fragment implements View.OnClickListener
         if (sbVolume!=null) { int vol = as.getSoundVolumePercent(); sbVolume.setProgress(vol); if (tvVolume!=null) tvVolume.setText(vol+"%"); }
         if (etDays!=null) etDays.setText(String.valueOf(as.getRetentionDays()));
         if (etGwSec!=null) etGwSec.setText(String.valueOf(as.getGatewayHeartbeatOfflineMs()/1000));
-        if (etLockQuerySec!=null) etLockQuerySec.setText(String.valueOf(as.getLockQueryIntervalMs()/1000));
+        if (etLockQueryMin!=null) etLockQueryMin.setText(String.valueOf(as.getLockQueryIntervalMinutes()));
         if (etLockGraceSec!=null) etLockGraceSec.setText(String.valueOf(as.getLockOfflineGraceMs()/1000));
         if (etAlertDelaySec!=null) etAlertDelaySec.setText(String.valueOf(as.getOfflineAlertDelaySec()));
         if (etRfidHeartbeatSec!=null) etRfidHeartbeatSec.setText(String.valueOf(as.getRfidHeartbeatIntervalSec()));
@@ -172,7 +172,7 @@ public class OfflineLogFragment extends Fragment implements View.OnClickListener
                 if (sbVolume!=null) as.setSoundVolumePercent(sbVolume.getProgress());
                 if (etDays!=null) as.setRetentionDays(parseInt(etDays, 3));
                 if (etGwSec!=null) as.setGatewayHeartbeatOfflineMs(parseInt(etGwSec, 60) * 1000L);
-                if (etLockQuerySec!=null) as.setLockQueryIntervalMs(parseInt(etLockQuerySec, 60) * 1000L);
+                if (etLockQueryMin!=null) as.setLockQueryIntervalMinutes(parseInt(etLockQueryMin, 10));
                 if (etLockGraceSec!=null) as.setLockOfflineGraceMs(parseInt(etLockGraceSec, 10) * 1000L);
                 if (etAlertDelaySec!=null) as.setOfflineAlertDelaySec(parseInt(etAlertDelaySec, 10));
                 if (etRfidHeartbeatSec!=null) as.setRfidHeartbeatIntervalSec(parseInt(etRfidHeartbeatSec, 60));

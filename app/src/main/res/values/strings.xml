@@ -340,12 +340,13 @@
     <string name="offline_show_banner">显示横幅</string>
     <string name="offline_days_to_keep">保留天数</string>
     <string name="offline_days_hint">3</string>
-    <string name="offline_threshold_seconds">阈值(秒)</string>
+    <string name="offline_threshold_seconds">阈值</string>
     <string name="offline_gateway_offline">网关离线</string>
-    <string name="offline_lock_query_interval">锁查询间隔</string>
+    <string name="offline_lock_query_interval">锁查询间隔(分钟)</string>
     <string name="offline_lock_grace">锁离线容差</string>
     <string name="offline_hint_sec_60">60</string>
     <string name="offline_hint_sec_10">10</string>
+    <string name="offline_hint_min_10">10</string>
     <string name="offline_save_settings">保存设置</string>
     <string name="offline_unmute_alert">恢复提醒</string>
     <string name="offline_section_gateway">网关</string>

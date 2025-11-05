@@ -196,7 +196,8 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
 
     private void rescheduleQuery() {
         try {
-            long interval = Math.max(5_000L, alertSettings.getLockQueryIntervalMs());
+            int intervalMinutes = Math.max(1, alertSettings.getLockQueryIntervalMinutes());
+            long interval = Math.max(5_000L, TimeUnit.MINUTES.toMillis(intervalMinutes));
             if (queryTask != null) { try { queryTask.cancel(true); } catch (Throwable ignore) {} }
             queryTask = scheduler.scheduleAtFixedRate(this::tickQueryLock, 5_000, interval, TimeUnit.MILLISECONDS);
         } catch (Throwable t) { AppLog.w(TAG, "rescheduleQuery failed", t); }
@@ -311,7 +312,7 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
             setBoolean(KEY_GATEWAY_ONLINE, gwOnline);
 
             long lastLock = getLong(KEY_LOCK_LAST_SEEN_MS, 0L);
-            long lockInterval = alertSettings.getLockQueryIntervalMs();
+            long lockInterval = TimeUnit.MINUTES.toMillis(Math.max(1, alertSettings.getLockQueryIntervalMinutes()));
             long grace = alertSettings.getLockOfflineGraceMs();
             boolean lockOnline = lastLock > 0 && (now - lastLock) < (lockInterval + grace);
             boolean prevLockOnline = sp().getBoolean(KEY_LOCK_ONLINE, false);

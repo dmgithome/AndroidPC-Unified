@@ -3,7 +3,6 @@ package com.hzmct.androidpc.nfc;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.media.MediaPlayer;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Vibrator;
@@ -12,9 +11,7 @@ import android.widget.Toast;
 import com.blankj.utilcode.util.LogUtils;
 import com.hzmct.androidpc.common.manager.SessionManager;
 import com.hzmct.androidpc.common.model.UserInfo;
-import com.hzmct.androidpc.common.model.UserRole;
 import com.hzmct.androidpc.common.network.NetworkAuthService;
-import com.hzmct.androidpc.login.LoginActivity;
 import com.hzmct.androidpc.smartlock.bridge.SmartLockCommandSender;
 import com.hzmct.androidpc.main.MainActivity;
 
@@ -28,7 +25,6 @@ import java.util.List;
  */
 public class NFCLoginManager {
     private static final String TAG = "NFCLoginManager";
-    private static final String CARD_USER_PREFIX = "card_"; // 卡号用户前缀
     
     private static NFCLoginManager instance;
     private final Context context;
@@ -169,27 +165,97 @@ public class NFCLoginManager {
      */
     private void processNFCLogin(String cardId) {
         try {
-            // 1. 检查是否已登录
             SessionManager sessionManager = SessionManager.getInstance();
-            if (sessionManager.isSessionActive()) {
-                LogUtils.i(TAG, "用户已登录，忽略NFC卡片");
-                return;
-            }
-            
-            // 2. 获取设备IP地址
+            // 1) 获取设备IP（两条分支都需要）
             String deviceIp = getDeviceIpAddress();
             if (deviceIp == null || deviceIp.isEmpty()) {
                 LogUtils.w(TAG, "无法获取设备IP地址");
                 showErrorMessage("网络配置错误");
                 return;
             }
-            
-            // 3. 调用API进行NFC登录
+
+            // 2) 若已登录，则先按开关执行“验证即开门”，随后仍进行登录切换
+            if (sessionManager.isSessionActive()) {
+                if (isOpenOnCardVerifyEnabled()) {
+                    verifyOnlyAndMaybeOpen(cardId, deviceIp);
+                }
+            }
+
+            // 3) 无论是否已登录，都发起NFC登录并切换为刷卡用户
             performNFCLogin(cardId, deviceIp);
-            
         } catch (Exception e) {
             LogUtils.e(TAG, "处理NFC登录失败: " + e.getMessage());
             showErrorMessage("登录处理异常");
+        }
+    }
+
+    /**
+     * 已登录场景：仅进行NFC卡验证，成功后按开关尝试开门（不改动会话、不跳转、不提示）。
+     */
+    private void verifyOnlyAndMaybeOpen(String cardId, String deviceIp) {
+        LogUtils.i(TAG, "开始NFC卡验证(已登录)：" + cardId + ", IP: " + deviceIp);
+        networkAuthService.loginByNFC(cardId, deviceIp, new NetworkAuthService.AuthCallback() {
+            @Override
+            public void onSuccess(UserInfo userInfo, String successMessage) {
+                // 不修改本地会话，仅作为验证通过的信号
+                LogUtils.i(TAG, "NFC卡验证通过(已登录)：" + userInfo.getUsername());
+                maybeOpenAfterCardVerifySuccess();
+            }
+
+            @Override
+            public void onFailure(String errorMessage) {
+                LogUtils.w(TAG, "NFC卡验证失败(已登录)：" + errorMessage);
+            }
+        });
+    }
+
+    /**
+     * 刷卡验证成功后的自动开门尝试（遵循设置与防抖）。
+     * - 读取 SmartLockPrefs.open_on_card_verify_success。
+     * - 1秒防抖，与登录开门共用同一时间戳，避免短时间重复。
+     * - 仅记日志，不做UI提示。
+     */
+    private void maybeOpenAfterCardVerifySuccess() {
+        try {
+            android.content.SharedPreferences sl = context.getSharedPreferences("SmartLockPrefs", Context.MODE_PRIVATE);
+            boolean enabled = sl.getBoolean("open_on_card_verify_success", false);
+            if (!enabled) {
+                LogUtils.i(TAG, "验证即开门：设置未开启，跳过");
+                return;
+            }
+
+            long now = System.currentTimeMillis();
+            long last = lastAutoOpenAtMs.get();
+            if (now - last < AUTO_OPEN_DEBOUNCE_MS) {
+                LogUtils.w(TAG, "验证即开门：防抖生效，忽略本次触发");
+                return;
+            }
+            lastAutoOpenAtMs.set(now);
+
+            new Thread(() -> {
+                try {
+                    SmartLockCommandSender sender = new SmartLockCommandSender(context);
+                    SmartLockCommandSender.Result r = sender.openDoor();
+                    if (r.ok) {
+                        LogUtils.i(TAG, "验证即开门：指令已下发");
+                    } else {
+                        LogUtils.w(TAG, "验证即开门失败：" + r.message);
+                    }
+                } catch (Throwable t) {
+                    LogUtils.e(TAG, "验证即开门异常: " + t.getMessage());
+                }
+            }, "verify-open-door").start();
+        } catch (Throwable t) {
+            LogUtils.e(TAG, "验证即开门流程异常", t);
+        }
+    }
+
+    private boolean isOpenOnCardVerifyEnabled() {
+        try {
+            android.content.SharedPreferences sl = context.getSharedPreferences("SmartLockPrefs", Context.MODE_PRIVATE);
+            return sl.getBoolean("open_on_card_verify_success", false);
+        } catch (Throwable t) {
+            return false;
         }
     }
     
@@ -210,11 +276,14 @@ public class NFCLoginManager {
                         // 设置NFC卡ID
                         userInfo.setNfcCardId(cardId);
                         
-                        // 开始会话
+                        // 切换会话：若已存在，则先结束旧会话再启动新会话
                         SessionManager sessionManager = SessionManager.getInstance();
+                        if (sessionManager.isSessionActive()) {
+                            sessionManager.endSession("NFC刷卡用户切换");
+                        }
                         sessionManager.startSession(userInfo);
                         
-                        LogUtils.i(TAG, "NFC自动登录成功: " + userInfo.getUsername());
+                        LogUtils.i(TAG, "NFC自动登录/切换成功: " + userInfo.getUsername());
 
                         // 提供成功反馈
                         provideLoginSuccessFeedback(userInfo.getUsername());
@@ -243,6 +312,8 @@ public class NFCLoginManager {
             }
         });
     }
+
+    // 已登录仅验证流程与“验证即开门”已移除：刷卡统一触发登录与会话切换
 
     /**
      * NFC登录成功后的自动开门尝试（遵循设置与防抖）
