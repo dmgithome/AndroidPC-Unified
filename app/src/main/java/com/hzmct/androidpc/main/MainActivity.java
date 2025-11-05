@@ -319,6 +319,9 @@ public class MainActivity extends BaseActivity {
         private CardView cardUserManagement;
         private CardView cardAbnormal;
         private CardView cardOfflineLogs;
+        // 用户信息视图
+        private TextView tvCurrentUserName;
+        private TextView tvCurrentUserRole;
         
         public HomeFragment() {
             super(R.layout.fragment_home);
@@ -341,6 +344,10 @@ public class MainActivity extends BaseActivity {
             updateOfflineBanner(view);
             updateStatusIcons(view);
 
+            // 绑定并渲染用户信息（用户名 + 角色）
+            bindUserInfoViews(view);
+            updateUserInfoBanner();
+
             // 订阅集中状态仓库（Repository → LiveData），统一驱动主页状态更新
             try {
                 com.hzmct.androidpc.common.status.StatusViewModel vm =
@@ -351,6 +358,35 @@ public class MainActivity extends BaseActivity {
                     updateStatusIcons(view);
                 });
             } catch (Throwable ignore) {}
+        }
+
+        @Override
+        public void onResume() {
+            super.onResume();
+            // 会话可能因 NFC 切换而变化，回到前台时刷新展示
+            updateUserInfoBanner();
+        }
+
+        private void bindUserInfoViews(@NonNull View root) {
+            tvCurrentUserName = root.findViewById(R.id.tv_current_user_name);
+            tvCurrentUserRole = root.findViewById(R.id.tv_current_user_role);
+        }
+
+        private void updateUserInfoBanner() {
+            try {
+                com.hzmct.androidpc.common.manager.SessionManager sm = com.hzmct.androidpc.common.manager.SessionManager.getInstance();
+                com.hzmct.androidpc.common.model.UserInfo u = sm != null ? sm.getCurrentUser() : null;
+                if (tvCurrentUserName != null) {
+                    String nameLabel = getString(R.string.username_label);
+                    String nameValue = (u != null ? u.getDisplayName() : "-");
+                    tvCurrentUserName.setText(nameLabel + ": " + nameValue);
+                }
+                if (tvCurrentUserRole != null) {
+                    String roleLabel = getString(R.string.label_role);
+                    String roleValue = (u != null && u.getRole() != null ? u.getRole().getDisplayName() : "-");
+                    tvCurrentUserRole.setText(roleLabel + ": " + roleValue);
+                }
+            } catch (Throwable ignore) { /* 安全兜底，避免崩溃 */ }
         }
 
         private final android.content.BroadcastReceiver smartLockStatusReceiver = new android.content.BroadcastReceiver() {
