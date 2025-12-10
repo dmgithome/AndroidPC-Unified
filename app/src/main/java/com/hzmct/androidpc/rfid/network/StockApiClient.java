@@ -44,8 +44,8 @@ public class StockApiClient {
         // 单条调用：内部按批量接口发送 dataList=[rfid]
         BatchResult br = queryByBarcodes(new String[]{rfid});
         StockResult.Action action;
-        if (br.take.contains(rfid)) action = StockResult.Action.TAKE;
-        else if (br.ret.contains(rfid)) action = StockResult.Action.RETURN;
+        if (br.taken.contains(rfid)) action = StockResult.Action.TAKE;
+        else if (br.inStock.contains(rfid)) action = StockResult.Action.RETURN;
         else action = StockResult.Action.UNKNOWN;
         return new StockResult(rfid, action, br.rawJson);
     }
@@ -140,14 +140,15 @@ public class StockApiClient {
         return false;
     }
     public static class BatchResult {
-        public final java.util.HashSet<String> take = new java.util.HashSet<>();
-        public final java.util.HashSet<String> ret = new java.util.HashSet<>();
-        public final java.util.HashSet<String> notInStock = new java.util.HashSet<>();
-        public final java.util.HashSet<String> error = new java.util.HashSet<>();
+        public final java.util.HashSet<String> taken = new java.util.HashSet<>();       // 已取用（takenList）
+        public final java.util.HashSet<String> inStock = new java.util.HashSet<>();     // 在库/未取用（inStockList）
+        public final java.util.HashSet<String> notInStock = new java.util.HashSet<>();  // 未入库（notInStockList）
+        public final java.util.HashSet<String> consumed = new java.util.HashSet<>();    // 已消耗（consumedList）
+        public final java.util.HashSet<String> usedReturn = new java.util.HashSet<>();  // 消耗退回（usedReturnList）
         public final String rawJson;
         public BatchResult(String rawJson) { this.rawJson = rawJson; }
-        public boolean takesContains(String bc) { return take.contains(bc); }
-        public boolean returnsContains(String bc) { return ret.contains(bc); }
+        public boolean takenContains(String bc) { return taken.contains(bc); }
+        public boolean inStockContains(String bc) { return inStock.contains(bc); }
     }
 
     private BatchResult parseBatch(String json) throws JSONException {
@@ -164,17 +165,18 @@ public class StockApiClient {
     }
 
     private void fillSetsFromLists(JSONObject obj, BatchResult br) {
-        // Support both camelCase and lower-case keys
-        JSONArray take = obj.optJSONArray("takeList");
-        if (take == null) take = obj.optJSONArray("takelist");
-        JSONArray ret = obj.optJSONArray("returnList");
-        if (ret == null) ret = obj.optJSONArray("returnlist");
-        JSONArray not = obj.optJSONArray("notInStockData");
-        JSONArray err = obj.optJSONArray("errorData");
-        putBarcodes(take, br.take);
-        putBarcodes(ret, br.ret);
-        putPlainArray(not, br.notInStock);
-        putPlainArray(err, br.error);
+        // 新版后端字段名
+        JSONArray taken = obj.optJSONArray("takenList");
+        JSONArray inStock = obj.optJSONArray("inStockList");
+        JSONArray notIn = obj.optJSONArray("notInStockList");
+        JSONArray consumed = obj.optJSONArray("consumedList");
+        JSONArray usedRet = obj.optJSONArray("usedReturnList");
+
+        putBarcodes(taken, br.taken);
+        putBarcodes(inStock, br.inStock);
+        putPlainArray(notIn, br.notInStock);
+        putBarcodes(consumed, br.consumed);
+        putBarcodes(usedRet, br.usedReturn);
     }
 
     private void putBarcodes(JSONArray arr, java.util.HashSet<String> out) {

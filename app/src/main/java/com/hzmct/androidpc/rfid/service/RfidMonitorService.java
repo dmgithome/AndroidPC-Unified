@@ -263,31 +263,21 @@ public class RfidMonitorService extends Service {
             String[] arr = epcs.stream().map(this::normalizeRfid).toArray(String[]::new);
             com.hzmct.androidpc.rfid.network.StockApiClient.BatchResult br = stockApi.queryByBarcodes(arr);
 
-            boolean hasTake = !br.take.isEmpty();
-            boolean hasReturn = !br.ret.isEmpty();
+            // 新业务逻辑：
+            // 1. 有任意耗材在 inStockList（在库/未取用）→ GPO1 脉冲，记录"未取用"
+            // 2. 所有耗材都在 takenList（已取用）→ GPO2 脉冲（归还），不记录
+            // 3. 其他情况（notInStock/consumed/usedReturn）不做处理
+            boolean hasInStock = !br.inStock.isEmpty();
+            boolean allTaken = !br.taken.isEmpty() && br.inStock.isEmpty();
 
-            if (hasTake && !hasReturn) {
-                // 仅 takelist → 只脉冲 GPO1
+            if (hasInStock) {
+                // 有任意在库（未取用）→ GPO1 脉冲
                 gpoController.pulse(1, settings.getGpo1PulseMs());
                 audio.play(LocalAudioPlayer.AlertType.TAKE);
-            } else if (hasTake && hasReturn) {
-                // 同时存在 → 同时脉冲，时长取 GPO1 时长
-                gpoController.pulseBoth(1, 2, settings.getGpo1PulseMs());
-                // 可选播放：任选其一
-                audio.play(LocalAudioPlayer.AlertType.TAKE);
-            } else if (!hasTake && hasReturn) {
-                // 仅 returnlist → 只脉冲 GPO2
-                gpoController.pulse(2, settings.getGpo2PulseMs());
-                audio.play(LocalAudioPlayer.AlertType.RETURN);
-            } else {
-                // 两者都空 → 仅记录异常（如未入库或其他分类异常）
-            }
 
-            // 按要求落异常记录（中文标题）
-            long nowTs = System.currentTimeMillis();
-            // takelist 记录为“未取用”
-            if (hasTake) {
-                for (String bc : br.take) {
+                // 仅记录 inStockList 中的为"未取用"
+                long nowTs = System.currentTimeMillis();
+                for (String bc : br.inStock) {
                     AbnormalRecord rec = new AbnormalRecord();
                     rec.batchId = batchId;
                     rec.timestamp = nowTs;
@@ -299,42 +289,21 @@ public class RfidMonitorService extends Service {
                     rec.unread = true;
                     logRepo.add(rec);
                 }
+            } else if (allTaken) {
+                // 都已取用 → GPO2 脉冲（归还），不记录
+                gpoController.pulse(2, settings.getGpo2PulseMs());
+                audio.play(LocalAudioPlayer.AlertType.RETURN);
             }
-            // 未入库（notInStockData）记录
-            if (!br.notInStock.isEmpty()) {
-                for (String bc : br.notInStock) {
-                    AbnormalRecord rec = new AbnormalRecord();
-                    rec.batchId = batchId;
-                    rec.timestamp = nowTs;
-                    rec.rfid = normalizeRfid(bc);
-                    rec.action = AbnormalRecord.ActionGuess.UNKNOWN;
-                    rec.errorType = AbnormalRecord.ErrorType.TAKELIST_EVENT; // 复用枚举，或后续扩展新枚举
-                    rec.title = "未入库";
-                    rec.detailJson = br.rawJson;
-                    rec.unread = true;
-                    logRepo.add(rec);
-                }
-            } else if (!hasTake && !hasReturn) {
-                // 其他情况：写入一条分类异常汇总
-                AbnormalRecord rec = new AbnormalRecord();
-                rec.batchId = batchId;
-                rec.timestamp = nowTs;
-                rec.rfid = "";
-                rec.action = AbnormalRecord.ActionGuess.UNKNOWN;
-                rec.errorType = AbnormalRecord.ErrorType.TAKELIST_EVENT;
-                rec.title = "分类异常";
-                rec.detailJson = br.rawJson;
-                rec.unread = true;
-                logRepo.add(rec);
-            }
+            // 其他情况（notInStock/consumed/usedReturn）不做处理
 
             // 保存最近批次分组，供管理页展示
             LastBatchRepository.LastBatch lb = new LastBatchRepository.LastBatch();
             lb.timestamp = System.currentTimeMillis();
-            lb.take.addAll(br.take);
-            lb.ret.addAll(br.ret);
+            lb.take.addAll(br.taken);
+            lb.ret.addAll(br.inStock);
             lb.notInStock.addAll(br.notInStock);
-            lb.error.addAll(br.error);
+            lb.error.addAll(br.consumed);
+            lb.error.addAll(br.usedReturn);
             lb.raw = br.rawJson;
             lastBatchRepo.save(lb);
         } catch (Exception e) {

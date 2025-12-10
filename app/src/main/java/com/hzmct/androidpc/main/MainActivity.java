@@ -360,13 +360,6 @@ public class MainActivity extends BaseActivity {
             } catch (Throwable ignore) {}
         }
 
-        @Override
-        public void onResume() {
-            super.onResume();
-            // 会话可能因 NFC 切换而变化，回到前台时刷新展示
-            updateUserInfoBanner();
-        }
-
         private void bindUserInfoViews(@NonNull View root) {
             tvCurrentUserName = root.findViewById(R.id.tv_current_user_name);
             tvCurrentUserRole = root.findViewById(R.id.tv_current_user_role);
@@ -406,6 +399,8 @@ public class MainActivity extends BaseActivity {
         @Override
         public void onResume() {
             super.onResume();
+            // 会话可能因 NFC 切换而变化，回到前台时刷新展示
+            updateUserInfoBanner();
             try {
                 android.content.IntentFilter f = new android.content.IntentFilter("com.hzmct.androidpc.smartlock.STATUS_UPDATE");
                 requireContext().registerReceiver(smartLockStatusReceiver, f);
