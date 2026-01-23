@@ -288,8 +288,8 @@ public class NFCLoginManager {
                         // 提供成功反馈
                         provideLoginSuccessFeedback(userInfo.getUsername());
 
-                        // 如开启“刷卡登录后自动开门”，尝试下发开门指令（无UI提示，失败仅记日志）
-                        maybeAutoOpenAfterNfcSuccess();
+                        // 如开启"刷卡登录后自动开门"，尝试下发开门指令和NFC卡号授权（无UI提示，失败仅记日志）
+                        maybeAutoOpenAfterNfcSuccess(cardId);
 
                         // 跳转到主界面
                         navigateToMainActivity();
@@ -316,45 +316,70 @@ public class NFCLoginManager {
     // 已登录仅验证流程与“验证即开门”已移除：刷卡统一触发登录与会话切换
 
     /**
-     * NFC登录成功后的自动开门尝试（遵循设置与防抖）
+     * NFC登录成功后的自动开门和NFC卡号授权（使用串行命令队列，等待上行响应确认）
+     *
      * 说明：
      * - 默认关闭；仅当 SmartLockPrefs.auto_open_after_nfc_login==true 时触发。
-     * - 防抖窗口1秒，避免重复触发；不影响正常登录流程。
+     * - 使用SmartLockCommandQueue串行执行命令，避免并发导致智能锁繁忙。
+     * - 等待上行响应确认成功后才记录NFC授权状态。
      * - 仅记录日志，不做任何UI提示。
+     *
+     * @param decimalCardId 十进制NFC卡号
      */
-    private void maybeAutoOpenAfterNfcSuccess() {
+    private void maybeAutoOpenAfterNfcSuccess(String decimalCardId) {
         try {
             android.content.SharedPreferences sl = context.getSharedPreferences("SmartLockPrefs", Context.MODE_PRIVATE);
             boolean enabled = sl.getBoolean("auto_open_after_nfc_login", false);
             if (!enabled) {
-                LogUtils.i(TAG, "自动开门：设置未开启，跳过");
+                LogUtils.i(TAG, "自动开门/授权：设置未开启，跳过");
                 return;
             }
 
             long now = System.currentTimeMillis();
             long last = lastAutoOpenAtMs.get();
             if (now - last < AUTO_OPEN_DEBOUNCE_MS) {
-                LogUtils.w(TAG, "自动开门：防抖生效，忽略本次触发");
+                LogUtils.w(TAG, "自动开门/授权：防抖生效，忽略本次触发");
                 return;
             }
             lastAutoOpenAtMs.set(now);
 
-            // 异步发布，避免阻塞主线程
-            new Thread(() -> {
-                try {
-                    SmartLockCommandSender sender = new SmartLockCommandSender(context);
-                    SmartLockCommandSender.Result r = sender.openDoor();
-                    if (r.ok) {
-                        LogUtils.i(TAG, "自动开门：指令已下发");
-                    } else {
-                        LogUtils.w(TAG, "自动开门失败：" + r.message);
-                    }
-                } catch (Throwable t) {
-                    LogUtils.e(TAG, "自动开门异常: " + t.getMessage());
+            SmartLockCommandSender sender = new SmartLockCommandSender(context);
+            String hex8 = SmartLockCommandSender.decimalToHex8Reversed(decimalCardId);
+            LogUtils.i(TAG, "自动开门/授权：开始执行 卡号=" + decimalCardId + " -> HEX=" + hex8);
+
+            // 使用异步接口，命令队列会自动串行执行
+            // 1. 提交开门命令
+            sender.openDoorAsync(new SmartLockCommandSender.AsyncCallback() {
+                @Override
+                public void onSuccess(String message) {
+                    LogUtils.i(TAG, "自动开门：成功 - " + message);
                 }
-            }, "auto-open-door").start();
+
+                @Override
+                public void onFailure(String errorMessage) {
+                    LogUtils.w(TAG, "自动开门：失败 - " + errorMessage);
+                }
+            });
+
+            // 2. 提交NFC授权命令（队列会串行执行，自动等待开门完成）
+            if (decimalCardId != null && !decimalCardId.isEmpty()) {
+                sender.authorizeNfcAsync(decimalCardId, true, true, new SmartLockCommandSender.AsyncCallback() {
+                    @Override
+                    public void onSuccess(String message) {
+                        LogUtils.i(TAG, "自动NFC授权：成功 - " + message + " (卡号=" + decimalCardId + " -> " + hex8 + ")");
+                    }
+
+                    @Override
+                    public void onFailure(String errorMessage) {
+                        LogUtils.w(TAG, "自动NFC授权：失败 - " + errorMessage + " (卡号=" + decimalCardId + " -> " + hex8 + ")");
+                    }
+                });
+            } else {
+                LogUtils.w(TAG, "自动NFC授权：卡号为空，跳过");
+            }
+
         } catch (Throwable t) {
-            LogUtils.e(TAG, "自动开门流程异常", t);
+            LogUtils.e(TAG, "自动开门/授权流程异常", t);
         }
     }
     

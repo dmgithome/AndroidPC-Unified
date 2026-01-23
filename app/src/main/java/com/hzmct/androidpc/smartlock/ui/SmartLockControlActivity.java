@@ -815,7 +815,9 @@ public class SmartLockControlActivity extends BaseActivity implements SimpleMqtt
             String topic = "smartHouse/" + gatewayId;
             boolean ok = mqtt.publishMessage(topic, obj.toString(), 1);
             logLine("↓ 下行 authCard → " + topic + "\n" + obj);
-            if (!ok) toast("下发失败，请检查连接"); else ensureSubscribed("device/"+gatewayId, 1);
+            if (!ok) { toast("下发失败，请检查连接"); return; }
+            toast("已下发卡授权");
+            ensureSubscribed("device/"+gatewayId, 1);
         } catch (Throwable t) { Log.e(TAG, "sendAuthCard error", t); toast("发送失败:"+t.getMessage()); }
     }
 
@@ -839,7 +841,9 @@ public class SmartLockControlActivity extends BaseActivity implements SimpleMqtt
             String topic = "smartHouse/" + gatewayId;
             boolean ok = mqtt.publishMessage(topic, obj.toString(), 1);
             logLine("↓ 下行 authPassword → " + topic + "\n" + obj);
-            if (!ok) toast("下发失败，请检查连接"); else ensureSubscribed("device/"+gatewayId, 1);
+            if (!ok) { toast("下发失败，请检查连接"); return; }
+            toast("已下发密码授权");
+            ensureSubscribed("device/"+gatewayId, 1);
         } catch (Throwable t) { Log.e(TAG, "sendAuthPassword error", t); toast("发送失败:"+t.getMessage()); }
     }
 
@@ -988,7 +992,9 @@ public class SmartLockControlActivity extends BaseActivity implements SimpleMqtt
             String topic = "smartHouse/" + gatewayId;
             boolean ok = mqtt.publishMessage(topic, obj.toString(), 1);
             logLine("↓ 下行 clearAuth → " + topic + "\n" + obj);
-            if (!ok) toast("下发失败，请检查连接"); else ensureSubscribed("device/"+gatewayId, 1);
+            if (!ok) { toast("下发失败，请检查连接"); return; }
+            toast("已下发清空授权");
+            ensureSubscribed("device/"+gatewayId, 1);
         } catch (Throwable t) { Log.e(TAG, "sendClearAuth error", t); toast("发送失败:"+t.getMessage()); }
     }
 
@@ -1034,7 +1040,9 @@ public class SmartLockControlActivity extends BaseActivity implements SimpleMqtt
             String topic = "smartHouse/" + gatewayId;
             boolean ok = mqtt.publishMessage(topic, obj.toString(), 1);
             logLine("↓ 下行 readRecord → " + topic + "\n" + obj);
-            if (!ok) toast("下发失败，请检查连接"); else ensureSubscribed("device/"+gatewayId, 1);
+            if (!ok) { toast("下发失败，请检查连接"); return; }
+            toast("已下发读取记录");
+            ensureSubscribed("device/"+gatewayId, 1);
         } catch (Throwable t) { Log.e(TAG, "sendReadRecordOnce error", t); toast("发送失败:"+t.getMessage()); }
     }
 
@@ -1054,7 +1062,8 @@ public class SmartLockControlActivity extends BaseActivity implements SimpleMqtt
             String topic = "smartHouse/" + gatewayId;
             boolean ok = mqtt.publishMessage(topic, obj.toString(), 1);
             logLine("↓ 下行 readRecord(more) → " + topic + "\n" + obj);
-            if (!ok) toast("下发失败，请检查连接"); else ensureSubscribed("device/"+gatewayId, 1);
+            if (!ok) { toast("下发失败，请检查连接"); return; }
+            ensureSubscribed("device/"+gatewayId, 1);
         } catch (Throwable t) { Log.e(TAG, "sendReadRecordMore error", t); toast("发送失败:"+t.getMessage()); }
     }
 
@@ -1072,7 +1081,9 @@ public class SmartLockControlActivity extends BaseActivity implements SimpleMqtt
             String topic = "smartHouse/" + gatewayId;
             boolean ok = mqtt.publishMessage(topic, obj.toString(), 1);
             logLine("↓ 下行 collectFinger → " + topic + "\n" + obj);
-            if (!ok) toast("下发失败，请检查连接"); else ensureSubscribed("device/"+gatewayId, 1);
+            if (!ok) { toast("下发失败，请检查连接"); return; }
+            toast("已下发采集指纹");
+            ensureSubscribed("device/"+gatewayId, 1);
         } catch (Throwable t) { Log.e(TAG, "sendCollectFinger error", t); toast("发送失败:"+t.getMessage()); }
     }
 
@@ -1106,7 +1117,9 @@ public class SmartLockControlActivity extends BaseActivity implements SimpleMqtt
             String topic = "smartHouse/" + gatewayId;
             boolean ok = mqtt.publishMessage(topic, obj.toString(), 1);
             logLine("↓ 下行 authFinger → " + topic + "\n" + obj);
-            if (!ok) toast("下发失败，请检查连接"); else ensureSubscribed("device/"+gatewayId, 1);
+            if (!ok) { toast("下发失败，请检查连接"); return; }
+            toast("已下发指纹授权");
+            ensureSubscribed("device/"+gatewayId, 1);
         } catch (Throwable t) { Log.e(TAG, "sendAuthFinger error", t); toast("发送失败:"+t.getMessage()); }
     }
 
@@ -1126,7 +1139,9 @@ public class SmartLockControlActivity extends BaseActivity implements SimpleMqtt
             String topic = "smartHouse/" + gatewayId;
             boolean ok = mqtt.publishMessage(topic, obj.toString(), 1);
             logLine("↓ 下行 delFinger → " + topic + "\n" + obj);
-            if (!ok) toast("下发失败，请检查连接"); else ensureSubscribed("device/"+gatewayId, 1);
+            if (!ok) { toast("下发失败，请检查连接"); return; }
+            toast("已下发删除指纹");
+            ensureSubscribed("device/"+gatewayId, 1);
         } catch (Throwable t) { Log.e(TAG, "sendDelFinger error", t); toast("发送失败:"+t.getMessage()); }
     }
 
