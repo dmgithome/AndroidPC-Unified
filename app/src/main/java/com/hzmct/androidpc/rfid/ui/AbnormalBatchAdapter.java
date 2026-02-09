@@ -7,6 +7,7 @@ import android.widget.Button;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.hzmct.androidpc.R;
@@ -31,10 +32,59 @@ public class AbnormalBatchAdapter extends RecyclerView.Adapter<AbnormalBatchAdap
 
     public void setListener(Listener l) { this.listener = l; }
 
-    public void setData(List<AbnormalBatch> list) {
+    /**
+     * 使用 DiffUtil 更新数据，性能优于 notifyDataSetChanged()
+     */
+    public void setData(List<AbnormalBatch> newList) {
+        if (newList == null) {
+            data.clear();
+            notifyDataSetChanged();
+            return;
+        }
+
+        // 使用 DiffUtil 计算差异
+        DiffUtil.DiffResult diffResult = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return data.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return newList.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
+                AbnormalBatch oldItem = data.get(oldItemPosition);
+                AbnormalBatch newItem = newList.get(newItemPosition);
+                // 使用 batchId 判断是否为同一条数据
+                return oldItem.batchId == newItem.batchId;
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
+                AbnormalBatch oldItem = data.get(oldItemPosition);
+                AbnormalBatch newItem = newList.get(newItemPosition);
+                // 检查内容是否完全相同
+                return oldItem.batchId == newItem.batchId &&
+                       oldItem.timeStart == newItem.timeStart &&
+                       oldItem.timeEnd == newItem.timeEnd &&
+                       oldItem.total == newItem.total &&
+                       oldItem.unreadCount == newItem.unreadCount &&
+                       oldItem.countTake == newItem.countTake &&
+                       oldItem.countNotIn == newItem.countNotIn &&
+                       oldItem.countTimeout == newItem.countTimeout &&
+                       oldItem.countOther == newItem.countOther;
+            }
+        });
+
+        // 更新数据
         data.clear();
-        if (list != null) data.addAll(list);
-        notifyDataSetChanged();
+        data.addAll(newList);
+
+        // 应用差异更新（仅刷新变更项）
+        diffResult.dispatchUpdatesTo(this);
     }
 
     @NonNull

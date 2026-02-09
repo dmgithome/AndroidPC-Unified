@@ -311,7 +311,7 @@ public class MainActivity extends BaseActivity {
      * 主页Fragment
      */
     public static class HomeFragment extends Fragment implements View.OnClickListener {
-        
+
         // 扫码器卡片移除
         private CardView cardMqttSettings;
         private CardView cardRfidAccess;
@@ -322,7 +322,9 @@ public class MainActivity extends BaseActivity {
         // 用户信息视图
         private TextView tvCurrentUserName;
         private TextView tvCurrentUserRole;
-        
+        // 异常记录 ViewModel
+        private com.hzmct.androidpc.rfid.viewmodel.AbnormalViewModel abnormalViewModel;
+
         public HomeFragment() {
             super(R.layout.fragment_home);
         }
@@ -330,10 +332,13 @@ public class MainActivity extends BaseActivity {
         @Override
         public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
             super.onViewCreated(view, savedInstanceState);
-            
+
+            // 初始化 ViewModel
+            abnormalViewModel = new ViewModelProvider(this).get(com.hzmct.androidpc.rfid.viewmodel.AbnormalViewModel.class);
+
             // 初始化卡片视图
             initCards(view);
-            
+
             // 设置点击事件监听器
             setupClickListeners();
 
@@ -347,6 +352,14 @@ public class MainActivity extends BaseActivity {
             // 绑定并渲染用户信息（用户名 + 角色）
             bindUserInfoViews(view);
             updateUserInfoBanner();
+
+            // 订阅异常记录未读数 LiveData，异步更新 UI
+            abnormalViewModel.getUnreadCount().observe(getViewLifecycleOwner(), unreadCount -> {
+                updateAbnormalUnreadUI(view, unreadCount);
+            });
+
+            // 触发后台加载未读数
+            abnormalViewModel.refreshUnreadCount();
 
             // 订阅集中状态仓库（Repository → LiveData），统一驱动主页状态更新
             try {
@@ -428,7 +441,7 @@ public class MainActivity extends BaseActivity {
             cardRfidAccess = view.findViewById(R.id.card_rfid_access);
             cardSmartLock = view.findViewById(R.id.card_smart_lock);
             cardAbnormal = view.findViewById(R.id.card_abnormal_records);
-            updateAbnormalUnread(view);
+            // 不再在此处同步调用 updateAbnormalUnread，改为订阅 LiveData
         }
         
         /**
@@ -591,12 +604,13 @@ public class MainActivity extends BaseActivity {
             } catch (Throwable ignore) {}
         }
 
-        private void updateAbnormalUnread(@NonNull View view) {
+        /**
+         * 更新异常未读数 UI（由 LiveData 驱动，在主线程执行）
+         */
+        private void updateAbnormalUnreadUI(@NonNull View view, int unread) {
             try {
                 android.widget.TextView tv = view.findViewById(R.id.tv_abnormal_unread);
                 if (tv == null) return;
-                com.hzmct.androidpc.rfid.data.AbnormalLogRepository repo = new com.hzmct.androidpc.rfid.data.AbnormalLogRepository(requireContext());
-                int unread = repo.unreadCount();
                 tv.setText("未读: " + unread);
                 int color = unread > 0 ? android.R.color.holo_red_dark : android.R.color.darker_gray;
                 tv.setTextColor(getResources().getColor(color));

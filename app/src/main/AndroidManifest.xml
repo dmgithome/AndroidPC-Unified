@@ -194,6 +194,14 @@
             android:screenOrientation="sensor"
             android:theme="@style/Theme.AndroidPC.UIv2" />
 
+        <!-- 异常数据管理 -->
+        <activity
+            android:name=".rfid.ui.AbnormalDataManagementActivity"
+            android:exported="false"
+            android:label="数据管理"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AndroidPC.UIv2" />
+
         <!-- 异常批次详情 -->
         <activity
             android:name=".rfid.ui.AbnormalBatchDetailActivity"

@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- 统计信息 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="数据统计"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:paddingBottom="8dp" />
+
+        <TextView
+            android:id="@+id/tv_total_count"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="总记录数：0 条（未读：0 条）"
+            android:textSize="16sp"
+            android:paddingBottom="24dp" />
+
+        <!-- 清理策略设置 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="清理策略"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:paddingBottom="8dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="最大保留记录数："
+            android:textSize="14sp"
+            android:paddingTop="8dp" />
+
+        <EditText
+            android:id="@+id/et_max_records"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="number"
+            android:hint="例如：1000"
+            android:text="1000" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="保留天数："
+            android:textSize="14sp"
+            android:paddingTop="16dp" />
+
+        <EditText
+            android:id="@+id/et_days_to_keep"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="number"
+            android:hint="例如：30"
+            android:text="30" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingTop="16dp"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="自动清理（每次添加记录时）"
+                android:textSize="14sp" />
+
+            <Switch
+                android:id="@+id/sw_auto_cleanup"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btn_save_settings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="保存设置"
+            android:layout_marginTop="16dp" />
+
+        <!-- 操作按钮 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="数据管理操作"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:paddingTop="32dp"
+            android:paddingBottom="8dp" />
+
+        <Button
+            android:id="@+id/btn_cleanup_now"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="立即清理旧数据"
+            android:layout_marginTop="8dp" />
+
+        <Button
+            android:id="@+id/btn_delete_read"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="删除所有已读记录"
+            android:layout_marginTop="8dp" />
+
+        <Button
+            android:id="@+id/btn_export_archive"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="导出归档"
+            android:layout_marginTop="8dp" />
+
+        <Button
+            android:id="@+id/btn_delete_all"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="删除所有记录（危险）"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="#D32F2F"
+            android:textColor="@android:color/white" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="注意：删除操作不可恢复，建议定期导出归档备份重要数据。"
+            android:textSize="12sp"
+            android:textColor="#757575"
+            android:paddingTop="16dp"
+            android:paddingBottom="32dp" />
+
+    </LinearLayout>
+</ScrollView>
