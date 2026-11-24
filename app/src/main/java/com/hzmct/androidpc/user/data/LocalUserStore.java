@@ -2,62 +2,48 @@ package com.hzmct.androidpc.user.data;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.text.TextUtils;
-import android.util.Log;
-
 import com.hzmct.androidpc.user.model.LocalUser;
-
 import org.json.JSONArray;
-import org.json.JSONObject;
-
+import org.json.JSONException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
-/**
- * 本地用户存储（SharedPreferences + JSON）
- */
-public class LocalUserStore {
-    private static final String TAG = "LocalUserStore";
-    private static final String PREFS = "LocalUsersPrefs";
-    private static final String KEY_USERS_JSON = "users_json";
+final class LocalUserStore {
+    private final SharedPreferences prefs;
 
-    private final SharedPreferences sp;
-
-    public LocalUserStore(Context ctx) {
-        this.sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    LocalUserStore(Context ctx) {
+        prefs = ctx.getSharedPreferences("LocalUsersPrefs", Context.MODE_PRIVATE);
     }
 
-    public synchronized List<LocalUser> loadAll() {
+    List<LocalUser> loadAll() {
         try {
-            String json = sp.getString(KEY_USERS_JSON, null);
-            if (TextUtils.isEmpty(json)) return new ArrayList<>();
-            JSONArray arr = new JSONArray(json);
-            List<LocalUser> out = new ArrayList<>();
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject o = arr.optJSONObject(i);
-                if (o == null) continue;
-                out.add(LocalUser.fromJson(o));
-            }
-            return out;
-        } catch (Throwable t) {
-            Log.w(TAG, "loadAll failed", t);
-            return Collections.emptyList();
+            JSONArray rows = new JSONArray(prefs.getString("users_json", "[]"));
+            List<LocalUser> users = new ArrayList<>(rows.length());
+            for (int i = 0; i < rows.length(); i++) users.add(LocalUser.fromJson(rows.getJSONObject(i)));
+            return users;
+        } catch (JSONException e) {
+            throw new IllegalStateException("本地用户记录无法读取", e);
         }
     }
 
-    public synchronized void saveAll(List<LocalUser> list) {
+    void observe(SharedPreferences.OnSharedPreferenceChangeListener listener, boolean register) {
+        if (register) prefs.registerOnSharedPreferenceChangeListener(listener);
+        else prefs.unregisterOnSharedPreferenceChangeListener(listener);
+    }
+
+    void saveAll(List<LocalUser> users) {
+        JSONArray rows = new JSONArray();
         try {
-            JSONArray arr = new JSONArray();
-            if (list != null) {
-                for (LocalUser u : list) {
-                    arr.put(u == null ? new JSONObject() : u.toJson());
-                }
-            }
-            sp.edit().putString(KEY_USERS_JSON, arr.toString()).apply();
-        } catch (Throwable t) {
-            Log.w(TAG, "saveAll failed", t);
+            for (LocalUser user : users) rows.put(user.toJson());
+        } catch (JSONException e) {
+            throw new IllegalStateException("本地用户记录无法编码", e);
+        }
+        String previous = prefs.getString("users_json", null);
+        if (!prefs.edit().putString("users_json", rows.toString()).commit()) {
+            // commit 失败时 SharedPreferences 的内存值仍可能已更新，恢复上次可持久化的状态。
+            if (!prefs.edit().putString("users_json", previous).commit())
+                throw new IllegalStateException("设备存储无法写入，本次用户操作未确认");
+            throw new IllegalStateException("本地用户记录未保存");
         }
     }
 }
-

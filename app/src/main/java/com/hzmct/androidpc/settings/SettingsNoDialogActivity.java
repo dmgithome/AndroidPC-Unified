@@ -134,7 +134,7 @@ public class SettingsNoDialogActivity extends AppCompatActivity {
             } catch (Throwable ignore) {}
 
             // 广播设置变更（报警器刷新）
-            try { sendBroadcast(new android.content.Intent("com.hzmct.androidpc.ALERT_SETTINGS_CHANGED")); } catch (Throwable ignore) {}
+            try { sendBroadcast(new android.content.Intent("com.hzmct.androidpc.ALERT_SETTINGS_CHANGED").setPackage(getPackageName())); } catch (Throwable ignore) {}
 
             Toast.makeText(this, "已保存", Toast.LENGTH_SHORT).show();
             finish();

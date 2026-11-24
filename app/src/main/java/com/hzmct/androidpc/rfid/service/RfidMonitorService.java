@@ -1,5 +1,6 @@
 package com.hzmct.androidpc.rfid.service;
 
+import com.pda.hcw.rfid.EpcFormatter;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -8,6 +9,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import com.hzmct.androidpc.common.log.AppLog;
 
 import androidx.annotation.Nullable;
@@ -25,8 +29,13 @@ import com.hzmct.androidpc.rfid.network.StockApiClient;
 import com.hzmct.androidpc.rfid.network.model.StockResult;
 import com.hzmct.androidpc.rfid.data.LastBatchRepository;
 import com.hzmct.androidpc.rfid.settings.RfidSettings;
+import com.hzmct.androidpc.settings.AlertSettings;
+import com.hzmct.androidpc.smartlock.util.OnlineEventLogger;
 
 import java.util.Set;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -38,8 +47,19 @@ public class RfidMonitorService extends Service {
     private static final String CHANNEL_ID = "rfid_monitor";
     private static final int NOTIFY_ID = 0x1019;
 
+    private volatile boolean destroyed;
+    // 连接回调、定时检测结果与读卡事件均在主线程按顺序处理。
+    private final Handler main = new Handler(Looper.getMainLooper());
     private MiniRfidClient rfidClient;
-    private RfidBatchCollector batchCollector;
+    private boolean connecting;
+    private boolean probing;
+    private String readerAddress = "";
+    private long lastReplyElapsed = -1;
+    private OnlineEventLogger events;
+    private AlertSettings alertSettings;
+    private final Runnable markOfflineAfterGrace = () -> {
+        if (monitoringEnabled()) events.logRfid(readerAddress, false, "timeout");
+    };
     private RfidSettings settings;
     private ExecutorService worker;
     private GpoController gpoController;
@@ -47,7 +67,8 @@ public class RfidMonitorService extends Service {
     private AbnormalLogRepository logRepo;
     private StockApiClient stockApi;
     private LastBatchRepository lastBatchRepo;
-    private java.util.concurrent.ScheduledExecutorService pingScheduler;
+    private ScheduledExecutorService pingScheduler;
+    private ScheduledFuture<?> heartbeat;
     private android.content.BroadcastReceiver settingsReceiver;
     public static final String ACTION_GPO_PULSE = "com.hzmct.androidpc.action.GPO_PULSE";
     public static final String EXTRA_GPO_PORT = "gpo_port";
@@ -58,16 +79,11 @@ public class RfidMonitorService extends Service {
     public void onCreate() {
         super.onCreate();
         settings = new RfidSettings(this);
-        rfidClient = new MiniRfidClient();
-        batchCollector = new RfidBatchCollector();
+        events = OnlineEventLogger.get(this);
+        events.resetRfidObservation();
+        alertSettings = new AlertSettings(this);
         worker = Executors.newSingleThreadExecutor();
-        pingScheduler = Executors.newSingleThreadScheduledExecutor();
 
-        rfidClient.setTagReadCallback(this::onTagRead);
-        rfidClient.setBatchOverCallback(this::onBatchOver);
-        batchCollector.setBatchListener(this::onBatchCompleted);
-
-        gpoController = new GpoController(rfidClient);
         audio = new LocalAudioPlayer(this);
         logRepo = new AbnormalLogRepository(this);
         stockApi = new StockApiClient(this);
@@ -76,8 +92,8 @@ public class RfidMonitorService extends Service {
         commandReceiver = new android.content.BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                if (intent == null) return;
-                if (ACTION_GPO_PULSE.equals(intent.getAction())) {
+                if (intent == null || !monitoringEnabled()) return;
+                if (ACTION_GPO_PULSE.equals(intent.getAction()) && isCurrent(rfidClient)) {
                     int port = intent.getIntExtra(EXTRA_GPO_PORT, 1);
                     int dur = intent.getIntExtra(EXTRA_DURATION_MS, 800);
                     gpoController.pulse(port, dur);
@@ -86,11 +102,7 @@ public class RfidMonitorService extends Service {
         };
         android.content.IntentFilter f = new android.content.IntentFilter(ACTION_GPO_PULSE);
         try {
-            if (android.os.Build.VERSION.SDK_INT >= 33) {
-                registerReceiver(commandReceiver, f, Context.RECEIVER_NOT_EXPORTED);
-            } else {
-                registerReceiver(commandReceiver, f);
-            }
+            androidx.core.content.ContextCompat.registerReceiver(this, commandReceiver, f, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         } catch (Throwable t) { AppLog.w(TAG, "registerReceiver(commandReceiver) failed", t); }
 
         // 监听报警设置变更：用于更新心跳轮询间隔
@@ -104,175 +116,191 @@ public class RfidMonitorService extends Service {
         };
         android.content.IntentFilter sf = new android.content.IntentFilter("com.hzmct.androidpc.ALERT_SETTINGS_CHANGED");
         try {
-            if (android.os.Build.VERSION.SDK_INT >= 33) {
-                registerReceiver(settingsReceiver, sf, Context.RECEIVER_NOT_EXPORTED);
-            } else {
-                registerReceiver(settingsReceiver, sf);
-            }
+            androidx.core.content.ContextCompat.registerReceiver(this, settingsReceiver, sf, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         } catch (Throwable t) { AppLog.w(TAG, "registerReceiver(settingsReceiver) failed", t); }
 
         createForeground();
         AppLog.i(TAG, "Service created");
-
-        // 启动心跳探测：独立心跳间隔（默认60s）
-        rescheduleHeartbeat();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // 按设置尝试连接并保持监听（不主动下发盘点指令）
-        if (settings.isMonitorEnabled()) {
-            ensureConnectedAndListening();
-        } else {
-            AppLog.w(TAG, "Monitor disabled in settings");
+        if (!monitoringEnabled()) {
+            stopSelf(startId);
+            return START_NOT_STICKY;
         }
+        if (pingScheduler == null) rescheduleHeartbeat();
+        rfidHeartbeatProbe();
         return START_STICKY;
     }
 
     private void rfidHeartbeatProbe() {
-        try {
-            // 未配置直接报告离线
-            String ip = settings.getDeviceIp();
-            int port = settings.getDevicePort();
-            if (ip == null || ip.isEmpty() || port <= 0) {
-                updateRfidOnlineByWindow("", "not_configured");
-                showToast("RFID 未配置或端口无效，请在设置中填写 IP/端口");
-                return;
-            }
-            if (!rfidClient.isConnected()) {
-                // 尝试重连，但在线评估按窗口规则
-                ensureConnectedAndListening();
-                updateRfidOnlineByWindow("", "not_connected");
-                showToast("RFID 未连接，正在尝试重连…");
-                return;
-            }
-            boolean ok = rfidClient.ping();
-            if (ok) {
-                touchRfidLastSeen();
-                updateRfidOnlineByWindow("ping", "");
-            } else {
-                updateRfidOnlineByWindow("", "ping_failed");
-                showToast("RFID 心跳失败，请检查设备与网络");
-            }
-        } catch (Throwable ignore) {}
-    }
-
-    private void ensureConnectedAndListening() {
-        final String ip = settings.getDeviceIp();
-        final int port = settings.getDevicePort();
-        final int antenna = settings.getAntennaMask();
-
-        if (ip == null || ip.isEmpty()) {
-            AppLog.w(TAG, "RFID device IP not set");
-            try { com.hzmct.androidpc.smartlock.util.OnlineEventLogger.get(getApplicationContext()).logRfid(false, "not_configured"); } catch (Throwable ignore) {}
-            return;
+        if (!monitoringEnabled()) return;
+        String configured = settings.getReaderAddress();
+        if (!configured.equals(readerAddress)) {
+            releaseReader();
+            readerAddress = configured;
+            lastReplyElapsed = -1;
+            main.removeCallbacks(markOfflineAfterGrace);
         }
-
-        if (!rfidClient.isConnected()) {
-            AppLog.i(TAG, "尝试连接 RFID 设备: " + ip + ":" + port);
-            rfidClient.connect(ip, port, new MiniRfidClient.ConnectCallback() {
-                @Override
-                public void onConnected(String message) {
-                    AppLog.i(TAG, "RFID connected: " + message);
-                    touchRfidLastSeen();
-                    updateRfidOnlineByWindow("connect", "");
-                    showToast("RFID 连接成功");
-                }
-
-                @Override
-                public void onConnectFailed(String error) {
-                    AppLog.e(TAG, "RFID connect failed: " + error + ", target=" + ip + ":" + port);
-                    updateRfidOnlineByWindow("", "connectFailed");
-                    showToast("RFID 连接失败: " + error + " (" + ip + ":" + port + ")");
-                }
-
-                @Override
-                public void onDisconnected(String message) {
-                    AppLog.w(TAG, "RFID disconnected: " + message);
-                    updateRfidOnlineByWindow("", "disconnected");
-                    showToast("RFID 已断开: " + message);
-                }
-            });
+        if (configured.isEmpty() || connecting) return;
+        if (rfidClient == null || !rfidClient.isConnected()) {
+            connectReader();
         } else {
-            updateRfidOnlineByWindow("check", "");
+            probe(rfidClient);
         }
     }
 
-    private void onTagRead(TagInfo tag) {
-        batchCollector.onTagReported(tag);
-        // EPC 上报视为设备有返回：更新lastSeen并依据窗口评估在线
-        touchRfidLastSeen();
-        updateRfidOnlineByWindow("epc", "");
+    private boolean monitoringEnabled() {
+        return !destroyed && settings.isMonitorEnabled();
     }
 
-    private void onBatchOver() {
-        batchCollector.onBatchOver();
+    private boolean monitoringAddress(String address) {
+        return monitoringEnabled() && address.equals(settings.getReaderAddress());
     }
 
-    private void onBatchCompleted(Set<String> epcs) {
-        if (epcs == null || epcs.isEmpty()) return;
-        // 异步处理批次（后续接入业务 API + GPO + 异常记录）
-        worker.execute(() -> processBatch(epcs));
+    private boolean isCurrent(MiniRfidClient reader) {
+        return reader != null && reader == rfidClient && monitoringAddress(readerAddress);
     }
 
-    private void touchRfidLastSeen() {
-        try {
-            android.content.SharedPreferences sp = getSharedPreferences("OnlineStatePrefs", MODE_PRIVATE);
-            sp.edit().putLong("rfid_last_seen_ms", System.currentTimeMillis()).apply();
-        } catch (Throwable ignore) {}
+    private boolean finishConnectionAttempt(MiniRfidClient reader) {
+        if (reader != rfidClient) return false;
+        connecting = false;
+        return monitoringAddress(readerAddress);
     }
 
-    private void updateRfidOnlineByWindow(String causeIfOnline, String causeIfOffline) {
-        try {
-            com.hzmct.androidpc.settings.AlertSettings as = new com.hzmct.androidpc.settings.AlertSettings(this);
-            int winSec = Math.max(1, as.getOfflineAlertDelaySec());
-            long now = System.currentTimeMillis();
-            android.content.SharedPreferences sp = getSharedPreferences("OnlineStatePrefs", MODE_PRIVATE);
-            long last = sp.getLong("rfid_last_seen_ms", 0L);
-            boolean online = last > 0 && (now - last) < winSec * 1000L;
-            boolean prev = sp.getBoolean("rfid_online", false);
-            if (online != prev) {
-                com.hzmct.androidpc.smartlock.util.OnlineEventLogger.get(getApplicationContext())
-                        .logRfid(online, online ? (causeIfOnline == null ? "window" : causeIfOnline)
-                                : (causeIfOffline == null ? "timeout" : causeIfOffline));
-            } else {
-                // 刷新报警器激活态（延时门控）
-                try { com.hzmct.androidpc.smartlock.util.OnlineEventLogger.get(getApplicationContext()).refreshAlert(); } catch (Throwable ignore) {}
+    private void releaseReader() {
+        MiniRfidClient previous = rfidClient;
+        rfidClient = null;
+        gpoController = null;
+        connecting = false;
+        probing = false;
+        if (previous != null) previous.disconnect();
+    }
+
+    private void connectReader() {
+        releaseReader();
+        MiniRfidClient reader = new MiniRfidClient();
+        rfidClient = reader;
+        connecting = true;
+        GpoController output = new GpoController(reader);
+        gpoController = output;
+        String address = readerAddress;
+        RfidBatchCollector batches = new RfidBatchCollector();
+        batches.setBatchListener(epcs -> {
+            if (!epcs.isEmpty()) worker.execute(() -> processBatch(epcs, address, output));
+        });
+        reader.setTagReadCallback(tag -> {
+            if (!isCurrent(reader)) return;
+            recordReply("epc");
+            batches.onTagReported(tag);
+        });
+        reader.setBatchOverCallback(() -> {
+            if (!isCurrent(reader)) return;
+            recordReply("epc_over");
+            batches.onBatchOver();
+        });
+        reader.connect(settings.getDeviceIp().trim(), settings.getDevicePort(), new MiniRfidClient.ConnectCallback() {
+            @Override public void onConnected(String message) {
+                if (!finishConnectionAttempt(reader)) {
+                    reader.disconnect();
+                    return;
+                }
+                // TCP 接通后立即查询，收到读写器应答才算在线。
+                probe(reader);
             }
-        } catch (Throwable ignore) {}
+
+            @Override public void onConnectFailed(String error) {
+                if (!finishConnectionAttempt(reader)) return;
+                AppLog.w(TAG, "RFID 连接失败 " + address + " " + error);
+                recordFailure("connectFailed");
+            }
+
+            @Override public void onDisconnected(String message) {
+                if (!finishConnectionAttempt(reader)) return;
+                AppLog.w(TAG, "RFID 连接已断开 " + address);
+                recordFailure("disconnected");
+            }
+        });
+    }
+
+    private void probe(MiniRfidClient reader) {
+        if (probing) return;
+        probing = true;
+        pingScheduler.execute(() -> {
+            boolean ok = reader.ping();
+            main.post(() -> {
+                if (reader != rfidClient) return;
+                probing = false;
+                if (!monitoringAddress(readerAddress)) return;
+                if (ok && reader.isConnected()) recordReply("ping");
+                else recordFailure("ping_failed");
+            });
+        });
+    }
+
+    private void recordReply(String cause) {
+        main.removeCallbacks(markOfflineAfterGrace);
+        lastReplyElapsed = SystemClock.elapsedRealtime();
+        events.logRfid(readerAddress, true, cause);
+    }
+
+    private void recordFailure(String cause) {
+        main.removeCallbacks(markOfflineAfterGrace);
+        long graceMs = Math.max(1, alertSettings.getOfflineAlertDelaySec()) * 1000L;
+        long remaining = graceMs - (SystemClock.elapsedRealtime() - lastReplyElapsed);
+        if (lastReplyElapsed >= 0 && remaining > 0) {
+            main.postDelayed(markOfflineAfterGrace, remaining);
+        } else {
+            events.logRfid(readerAddress, false, cause);
+        }
     }
 
     private void rescheduleHeartbeat() {
-        try {
-            int sec = Math.max(5, new com.hzmct.androidpc.settings.AlertSettings(this).getRfidHeartbeatIntervalSec());
-            if (pingScheduler != null) {
-                try { pingScheduler.shutdownNow(); } catch (Throwable ignore) {}
-            }
-            pingScheduler = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
-            pingScheduler.scheduleAtFixedRate(this::rfidHeartbeatProbe, 5_000L, sec * 1000L, java.util.concurrent.TimeUnit.MILLISECONDS);
-        } catch (Throwable t) {
-            AppLog.w(TAG, "rescheduleHeartbeat error", t);
-        }
+        if (!monitoringEnabled()) return;
+        if (heartbeat != null) heartbeat.cancel(false);
+        if (pingScheduler == null) pingScheduler = Executors.newSingleThreadScheduledExecutor();
+        int sec = Math.max(5, alertSettings.getRfidHeartbeatIntervalSec());
+        heartbeat = pingScheduler.scheduleWithFixedDelay(() -> main.post(this::rfidHeartbeatProbe),
+                sec, sec, TimeUnit.SECONDS);
     }
 
-    private void processBatch(Set<String> epcs) {
-        AppLog.i(TAG, "Process batch size=" + epcs.size());
-        if (epcs == null || epcs.isEmpty()) return;
+    private void processBatch(Set<String> epcs, String address, GpoController output) {
+        if (epcs == null || epcs.isEmpty() || !monitoringAddress(address)) return;
+        long batchId = nextBatchId();
+        String[] arr = epcs.stream().map(EpcFormatter::normalizeOnReceive).distinct().toArray(String[]::new);
+        StockApiClient.BatchResult br;
         try {
-            long batchId = nextBatchId();
-            String[] arr = epcs.stream().map(this::normalizeRfid).toArray(String[]::new);
-            com.hzmct.androidpc.rfid.network.StockApiClient.BatchResult br = stockApi.queryByBarcodes(arr);
-
+            br = stockApi.queryByBarcodes(arr);
+        } catch (Exception e) {
+            if (!monitoringAddress(address)) return;
+            long now = System.currentTimeMillis();
+            boolean timeout = e instanceof java.io.InterruptedIOException;
+            for (String rfid : arr) {
+                AbnormalRecord record = new AbnormalRecord();
+                record.batchId = batchId;
+                record.timestamp = now;
+                record.rfid = rfid;
+                record.action = AbnormalRecord.ActionGuess.UNKNOWN;
+                record.errorType = timeout ? AbnormalRecord.ErrorType.NETWORK_TIMEOUT : AbnormalRecord.ErrorType.QUERY_FAILED;
+                record.title = timeout ? "网络超时" : "库存查询失败";
+                record.detailJson = e.getMessage();
+                record.unread = true;
+                logRepo.add(record);
+            }
+            AppLog.e(TAG, "库存查询失败", e);
+            return;
+        }
+        if (!monitoringAddress(address)) return;
+        try {
             // 新业务逻辑：
             // 1. 有任意耗材在 inStockList（在库/未取用）→ GPO1 脉冲，记录"未取用"
             // 2. 所有耗材都在 takenList（已取用）→ GPO2 脉冲（归还），不记录
             // 3. 其他情况（notInStock/consumed/usedReturn）不做处理
-            boolean hasInStock = !br.inStock.isEmpty();
-            boolean allTaken = !br.taken.isEmpty() && br.inStock.isEmpty();
-
-            if (hasInStock) {
+            StockResult.Action action = br.action();
+            if (action == StockResult.Action.TAKE) {
                 // 有任意在库（未取用）→ GPO1 脉冲
-                gpoController.pulse(1, settings.getGpo1PulseMs());
+                output.pulse(1, settings.getGpo1PulseMs());
                 audio.play(LocalAudioPlayer.AlertType.TAKE);
 
                 // 仅记录 inStockList 中的为"未取用"
@@ -289,9 +317,9 @@ public class RfidMonitorService extends Service {
                     rec.unread = true;
                     logRepo.add(rec);
                 }
-            } else if (allTaken) {
+            } else if (action == StockResult.Action.RETURN) {
                 // 都已取用 → GPO2 脉冲（归还），不记录
-                gpoController.pulse(2, settings.getGpo2PulseMs());
+                output.pulse(2, settings.getGpo2PulseMs());
                 audio.play(LocalAudioPlayer.AlertType.RETURN);
             }
             // 其他情况（notInStock/consumed/usedReturn）不做处理
@@ -307,27 +335,7 @@ public class RfidMonitorService extends Service {
             lb.raw = br.rawJson;
             lastBatchRepo.save(lb);
         } catch (Exception e) {
-            String msg = e.getMessage() == null ? "" : e.getMessage();
-            boolean isTimeout = msg.toLowerCase().contains("timeout");
-            if (isTimeout) {
-                long now = System.currentTimeMillis();
-                long batchId = nextBatchId();
-                for (String bc : epcs) {
-                    AbnormalRecord rec = new AbnormalRecord();
-                    rec.batchId = batchId;
-                    rec.timestamp = now;
-                    rec.rfid = normalizeRfid(bc);
-                    rec.action = AbnormalRecord.ActionGuess.UNKNOWN;
-                    rec.errorType = AbnormalRecord.ErrorType.NETWORK_TIMEOUT;
-                    rec.title = "网络超时";
-                    rec.detailJson = msg;
-                    rec.unread = true;
-                    logRepo.add(rec);
-                }
-                AppLog.e(TAG, "Network timeout for batch: " + msg);
-            } else {
-                AppLog.e(TAG, "Batch query failed", e);
-            }
+            AppLog.e(TAG, "保存或处理库存批次失败", e);
         }
     }
 
@@ -339,13 +347,6 @@ public class RfidMonitorService extends Service {
         return next;
     }
 
-    private String normalizeRfid(String r) {
-        if (r == null) return null;
-        if (r.length() == 20 && r.endsWith("00") && r.matches("\\d{20}")) {
-            return r.substring(0, 18);
-        }
-        return r;
-    }
 
     private void createForeground() {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -363,19 +364,14 @@ public class RfidMonitorService extends Service {
         startForeground(NOTIFY_ID, notification);
     }
 
-    /** 在主线程显示 Toast，避免服务线程直接调用导致异常。 */
-    private void showToast(String msg) {
-        try {
-            android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
-            h.post(() -> android.widget.Toast.makeText(getApplicationContext(), msg, android.widget.Toast.LENGTH_SHORT).show());
-        } catch (Throwable ignore) {}
-    }
-
     @Override
     public void onDestroy() {
+        destroyed = true;
         super.onDestroy();
-        try { if (worker != null) worker.shutdown(); } catch (Exception ignored) {}
-        try { if (rfidClient != null) rfidClient.disconnect(); } catch (Exception ignored) {}
+        try { if (worker != null) worker.shutdownNow(); } catch (Exception ignored) {}
+        releaseReader();
+        main.removeCallbacksAndMessages(null);
+        events.resetRfidObservation();
         try { if (commandReceiver != null) unregisterReceiver(commandReceiver); } catch (Exception ignored) {}
         try { if (settingsReceiver != null) unregisterReceiver(settingsReceiver); } catch (Exception ignored) {}
         try { if (pingScheduler != null) pingScheduler.shutdownNow(); } catch (Throwable ignore) {}

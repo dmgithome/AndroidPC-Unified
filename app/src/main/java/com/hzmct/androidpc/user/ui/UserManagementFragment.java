@@ -41,31 +41,36 @@ public class UserManagementFragment extends Fragment implements SimpleMqttClient
     private final List<LocalUser> all = new ArrayList<>();
     private final List<LocalUser> filtered = new ArrayList<>();
     private UserAdapter adapter;
-    private String collectingUserId = null; // 采集指纹的目标用户
+    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener usersChanged =
+            (prefs, key) -> main.post(() -> { refreshData(); updateStatusUi(); });
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         binding = ActivityUserManagementBinding.inflate(inflater, container, false);
-        return binding.getRoot()
-;    }
+        return binding.getRoot();
+    }
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        repo = new LocalUserRepository(requireContext());
-        sender = new SmartLockCommandSender(requireContext());
+        repo = LocalUserRepository.get(requireContext());
+        sender = SmartLockCommandSender.get(requireContext());
         fingerCountManager = new FingerCountManager(requireContext());
         mqtt = ((com.hzmct.androidpc.common.AndroidPCApplication) requireActivity().getApplication()).getMqttClientManager();
         if (mqtt != null) mqtt.addCallbackListener(this);
 
         initUi();
+        repo.observe(usersChanged, true);
         refreshData();
         updateStatusUi();
     }
 
     @Override
     public void onDestroyView() {
+        repo.observe(usersChanged, false);
         super.onDestroyView();
         try { if (mqtt != null) mqtt.removeCallbackListener(this); } catch (Throwable ignore) {}
         binding = null;
@@ -75,10 +80,7 @@ public class UserManagementFragment extends Fragment implements SimpleMqttClient
         binding.tvGateway.setText(sender.getGatewayId());
         binding.tvLock.setText(sender.getLockId());
 
-        binding.btnClearAllNfc.setOnClickListener(v -> {
-            SmartLockCommandSender.Result r = sender.clearAllNfc();
-            toast(r.message);
-        });
+        binding.btnClearAllNfc.setOnClickListener(v -> sender.clearAllNfc(feedback()));
 
         binding.rvUsers.setLayoutManager(new LinearLayoutManager(requireContext()));
         adapter = new UserAdapter();
@@ -93,7 +95,16 @@ public class UserManagementFragment extends Fragment implements SimpleMqttClient
         });
     }
 
+    @Override public void onResume() {
+        super.onResume();
+        refreshData();
+        updateStatusUi();
+    }
+
     private void updateStatusUi() {
+        if (binding == null) return;
+        binding.tvGateway.setText(sender.getGatewayId());
+        binding.tvLock.setText(sender.getLockId());
         boolean connected = sender.isConnected();
         binding.tvMqttStatus.setText(connected ? getString(R.string.mqtt_connected) : getString(R.string.mqtt_disconnected));
         binding.tvMqttStatus.setTextColor(getResources().getColor(connected ? android.R.color.holo_green_dark : android.R.color.holo_red_dark));
@@ -103,6 +114,7 @@ public class UserManagementFragment extends Fragment implements SimpleMqttClient
     }
 
     private void refreshData() {
+        if (binding == null) return;
         all.clear();
         all.addAll(repo.list());
         filter(binding.etSearch.getText()==null?"":binding.etSearch.getText().toString());
@@ -126,15 +138,30 @@ public class UserManagementFragment extends Fragment implements SimpleMqttClient
         adapter.notifyDataSetChanged();
     }
 
-    private void toast(String s) { Toast.makeText(requireContext(), s, Toast.LENGTH_SHORT).show(); }
+    private void toast(String message) {
+        if (binding != null) Toast.makeText(binding.getRoot().getContext(), message, Toast.LENGTH_SHORT).show();
+    }
+
+    private SmartLockCommandSender.AsyncCallback feedback() {
+        return new SmartLockCommandSender.AsyncCallback() {
+            public void onSuccess(String message) { refreshData(); updateStatusUi(); toast(message); }
+            public void onFailure(String message) { refreshData(); updateStatusUi(); toast(message); }
+        };
+    }
+
+    private boolean confirmed(LocalUser user, LocalUser.Kind kind, String code) {
+        if (TextUtils.isEmpty(code)) return false;
+        LocalUser.Grant grant = user.findGrant(new LocalUser.Grant(sender.getGatewayId(), sender.getLockId(), kind, code));
+        return grant != null && grant.confirmed;
+    }
 
     // MQTT 回调
     @Override
     public void onMessageReceived(String topic, String message) { /* 不在此页处理 */ }
     @Override
-    public void onConnected() { requireActivity().runOnUiThread(this::updateStatusUi); }
+    public void onConnected() { main.post(this::updateStatusUi); }
     @Override
-    public void onDisconnected() { requireActivity().runOnUiThread(this::updateStatusUi); }
+    public void onDisconnected() { main.post(this::updateStatusUi); }
     @Override
     public void onError(String error) { }
     @Override
@@ -172,59 +199,25 @@ public class UserManagementFragment extends Fragment implements SimpleMqttClient
             void bind(LocalUser u) {
                 tvName.setText(TextUtils.isEmpty(u.name) ? "(未命名)" : u.name);
                 tvRole.setText(TextUtils.isEmpty(u.roleName) ? "OPERATOR" : u.roleName);
-                String nfc = TextUtils.isEmpty(u.nfcCardHex) ? "未设置" : (u.nfcCardHex + (u.nfcOnLock?"(已下发)":""));
+                String nfc = TextUtils.isEmpty(u.nfcCardHex) ? "未设置" : (u.nfcCardHex + (confirmed(u, LocalUser.Kind.CARD, u.nfcCardHex)?"(已下发)":""));
                 tvNfc.setText("NFC:" + nfc);
                 String finger = (TextUtils.isEmpty(u.fingerUserHex) ? "ID未设" : ("ID:"+u.fingerUserHex)) +
-                        "/" + (TextUtils.isEmpty(u.fingerFeatureHex) ? "无特征" : "有特征") + (u.fingerOnLock?"(已下发)":"");
+                        "/" + (TextUtils.isEmpty(u.fingerFeatureHex) ? "无特征" : "有特征") + (confirmed(u, LocalUser.Kind.FINGER, u.fingerUserHex)?"(已下发)":"");
                 tvFinger.setText("指纹:" + finger);
 
+                if (u.deleting) tvRole.setText("待撤权 · 点击删除重试（剩余 " + u.grants.size() + " 项）");
+                for (View action : new View[]{btnEdit, btnNfcAuth, btnNfcDel, btnFingerCollect, btnFingerAuth, btnFingerDel}) {
+                    action.setEnabled(!u.deleting);
+                }
                 btnEdit.setOnClickListener(v -> openAddOrEditDialog(u));
-                btnDelete.setOnClickListener(v -> { repo.delete(u.id); refreshData(); toast(getString(R.string.tip_data_deleted)); });
-
-                btnNfcAuth.setOnClickListener(v -> {
-                    if (TextUtils.isEmpty(u.nfcCardHex)) { toast("请先在用户信息中填写NFC卡号(8HEX)"); return; }
-                    SmartLockCommandSender.Result r = sender.authorizeNfc(u.nfcCardHex, true);
-                    toast(r.message);
-                });
-                btnNfcDel.setOnClickListener(v -> {
-                    if (TextUtils.isEmpty(u.nfcCardHex)) { toast("该用户无NFC卡号"); return; }
-                    SmartLockCommandSender.Result r = sender.authorizeNfc(u.nfcCardHex, false);
-                    toast(r.message);
-                });
-
-                btnFingerCollect.setOnClickListener(v -> { collectingUserId = u.id; collectFinger(); });
-                btnFingerAuth.setOnClickListener(v -> {
-                    if (TextUtils.isEmpty(u.fingerUserHex)) { toast("请先设置指纹ID(8HEX)"); return; }
-                    if (TextUtils.isEmpty(u.fingerFeatureHex)) { toast("请先采集指纹或填写特征HEX"); return; }
-                    SmartLockCommandSender.Result r = sender.authorizeFinger(u.fingerUserHex, u.fingerFeatureHex);
-                    toast(r.message);
-                });
-                btnFingerDel.setOnClickListener(v -> {
-                    if (TextUtils.isEmpty(u.fingerUserHex)) { toast("无指纹ID，无法删除"); return; }
-                    SmartLockCommandSender.Result r = sender.deleteFinger(u.fingerUserHex);
-                    toast(r.message);
-                });
+                btnDelete.setOnClickListener(v -> { sender.deleteUser(u.id, feedback()); refreshData(); });
+                btnNfcAuth.setOnClickListener(v -> sender.setCredential(u, LocalUser.Kind.CARD, true, feedback()));
+                btnNfcDel.setOnClickListener(v -> sender.setCredential(u, LocalUser.Kind.CARD, false, feedback()));
+                btnFingerCollect.setOnClickListener(v -> sender.collectFinger(u.id, feedback()));
+                btnFingerAuth.setOnClickListener(v -> sender.setCredential(u, LocalUser.Kind.FINGER, true, feedback()));
+                btnFingerDel.setOnClickListener(v -> sender.setCredential(u, LocalUser.Kind.FINGER, false, feedback()));
             }
         }
-    }
-
-    private void collectFinger() {
-        try {
-            if (!sender.isConnected()) { toast("请先连接到网关"); return; }
-            String gw = sender.getGatewayId(); if (TextUtils.isEmpty(gw)) { toast("请先设置网关ID"); return; }
-            String lock = sender.getLockId(); if (TextUtils.isEmpty(lock)) { toast("请先填写锁ID"); return; }
-            org.json.JSONObject obj = new org.json.JSONObject();
-            obj.put("cmd", "collectFinger");
-            obj.put("clientId", gw);
-            obj.put("lockId", lock);
-            obj.put("id", String.valueOf(System.currentTimeMillis()));
-            SimpleMqttClientManager m = mqtt;
-            if (m != null) {
-                boolean ok = m.publishMessage("smartHouse/" + gw, obj.toString(), 1);
-                if (ok) toast("已下发采集指令"); else toast("发布失败");
-                try { m.subscribeToTopic("device/" + gw, 1); } catch (Throwable ignore) {}
-            }
-        } catch (Throwable t) { toast("采集失败:" + t.getMessage()); }
     }
 
     // --- 新增/编辑对话框 ---
@@ -261,9 +254,12 @@ public class UserManagementFragment extends Fragment implements SimpleMqttClient
             if (TextUtils.isEmpty(name)) { toast("姓名不能为空"); return; }
             if (!TextUtils.isEmpty(nfc) && !nfc.matches("[0-9A-Fa-f]{8}")) { toast("NFC需8位HEX"); return; }
             if (!TextUtils.isEmpty(fid) && !fid.matches("[0-9A-Fa-f]{8}")) { toast("指纹ID需8位HEX"); return; }
-            LocalUser u = (target==null? new LocalUser(): target);
-            u.name = name; u.roleName = role; u.nfcCardHex = emptyToNull(nfc); u.fingerUserHex = emptyToNull(fid); u.fingerFeatureHex = emptyToNull(feat);
-            repo.upsert(u);
+            if (!feat.isEmpty() && !feat.matches("[0-9A-Fa-f]{1024}")) { toast("指纹特征需为512字节"); return; }
+            try {
+                repo.saveProfile(target == null ? null : target.id, name, role,
+                        emptyToNull(nfc), emptyToNull(fid), emptyToNull(feat),
+                        target == null || !java.util.Objects.equals(target.fingerFeatureHex, emptyToNull(feat)));
+            } catch (IllegalStateException e) { toast(e.getMessage()); return; }
             refreshData();
             toast(getString(R.string.tip_data_saved));
         });

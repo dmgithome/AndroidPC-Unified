@@ -1,117 +1,165 @@
 package com.hzmct.androidpc.user.data;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.text.TextUtils;
-
 import com.hzmct.androidpc.user.model.LocalUser;
-
-import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.HashMap;
+import com.hzmct.androidpc.user.model.LocalUser.Grant;
+import com.hzmct.androidpc.user.model.LocalUser.Kind;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
 
-/**
- * 本地用户仓库：内存列表 + 持久化 + 索引
- */
-public class LocalUserRepository {
+public final class LocalUserRepository {
+    private static LocalUserRepository instance;
     private final LocalUserStore store;
-    private final List<LocalUser> users;
-    private final Map<String, String> nfcIndex = new HashMap<>(); // nfcHex -> userId
-    private final Map<String, String> fingerIndex = new HashMap<>(); // fingerUserHex -> userId
+    private final SharedPreferences binding, nextIds;
 
-    // 指纹ID自增（每个 gw:lock 单独序列）
-    private static final String PREFS_NEXT = "LocalUsersNextIds";
-    private final android.content.SharedPreferences nextPref;
-
-    public LocalUserRepository(Context ctx) {
-        this.store = new LocalUserStore(ctx);
-        this.users = new ArrayList<>(store.loadAll());
-        this.nextPref = ctx.getSharedPreferences(PREFS_NEXT, Context.MODE_PRIVATE);
-        rebuildIndex();
+    private LocalUserRepository(Context ctx) {
+        store = new LocalUserStore(ctx);
+        binding = ctx.getSharedPreferences("SmartLockPrefs", Context.MODE_PRIVATE);
+        nextIds = ctx.getSharedPreferences("LocalUsersNextIds", Context.MODE_PRIVATE);
     }
 
-    private void rebuildIndex() {
-        nfcIndex.clear();
-        fingerIndex.clear();
-        for (LocalUser u : users) {
-            if (u == null) continue;
-            if (!TextUtils.isEmpty(u.nfcCardHex)) nfcIndex.put(u.nfcCardHex.toUpperCase(), u.id);
-            if (!TextUtils.isEmpty(u.fingerUserHex)) fingerIndex.put(u.fingerUserHex.toUpperCase(), u.id);
-        }
+    public static synchronized LocalUserRepository get(Context ctx) {
+        if (instance == null) instance = new LocalUserRepository(ctx.getApplicationContext());
+        return instance;
     }
 
-    public synchronized List<LocalUser> list() { return new ArrayList<>(users); }
-
-    public synchronized void upsert(LocalUser u) {
-        if (u == null) return;
-        if (TextUtils.isEmpty(u.id)) u.id = newUserId();
-        long now = System.currentTimeMillis();
-        if (u.createdAt == 0) u.createdAt = now;
-        u.updatedAt = now;
-        int idx = indexOf(u.id);
-        if (idx >= 0) {
-            users.set(idx, u);
-        } else {
-            users.add(u);
+    public synchronized List<LocalUser> list() {
+        List<LocalUser> users = store.loadAll();
+        String gw = binding.getString("gateway_id", ""), lock = binding.getString("lock_id", "");
+        boolean migrated = false;
+        for (LocalUser user : users) {
+            if (!user.legacy) continue;
+            boolean hasCard = !TextUtils.isEmpty(user.nfcCardHex);
+            boolean hasFinger = !TextUtils.isEmpty(user.fingerUserHex);
+            if ((hasCard || hasFinger) && (gw.isEmpty() || lock.isEmpty())) continue;
+            if (hasCard) user.grants.add(new Grant(gw, lock, Kind.CARD, user.nfcCardHex));
+            if (hasFinger) user.grants.add(new Grant(gw, lock, Kind.FINGER, user.fingerUserHex));
+            user.legacy = false;
+            migrated = true;
         }
-        rebuildIndex();
+        if (migrated) store.saveAll(users);
+        return users;
+    }
+
+    public void observe(SharedPreferences.OnSharedPreferenceChangeListener listener, boolean register) {
+        store.observe(listener, register);
+    }
+
+    private static LocalUser require(List<LocalUser> rows, String id) {
+        for (LocalUser u : rows) if (u.id.equals(id)) return u;
+        throw new IllegalStateException("该用户已删除");
+    }
+
+    private static void requireEditable(LocalUser u) {
+        if (u.deleting) throw new IllegalStateException("该用户正在撤权，请先完成删除");
+        if (u.legacy) throw new IllegalStateException("请先绑定网关和锁，以便保存旧授权的撤销目标");
+    }
+
+    private static boolean owns(LocalUser user, Kind kind, String code) {
+        if (TextUtils.isEmpty(code)) return false;
+        if (code.equalsIgnoreCase(kind == Kind.CARD ? user.nfcCardHex : user.fingerUserHex)) return true;
+        for (Grant g : user.grants) if (g.kind == kind && code.equalsIgnoreCase(g.code)) return true;
+        return false;
+    }
+
+    public synchronized LocalUser cardOwner(String code) {
+        for (LocalUser user : list()) if (owns(user, Kind.CARD, code)) return user;
+        return null;
+    }
+
+    public synchronized void saveProfile(String id, String name, String role, String card, String finger, String feature, boolean featureEdited) {
+        List<LocalUser> users = list();
+        LocalUser user = id == null ? new LocalUser() : require(users, id);
+        requireEditable(user);
+        for (LocalUser other : users) {
+            if (other == user) continue;
+            if (owns(other, Kind.CARD, card) || owns(other, Kind.FINGER, finger))
+                throw new IllegalStateException("卡号或指纹编号已被其他用户使用");
+        }
+        if (id == null) {
+            user.id = "USR-" + UUID.randomUUID();
+            user.createdAt = System.currentTimeMillis();
+            users.add(user);
+        }
+        user.name = name;
+        user.roleName = role;
+        user.nfcCardHex = card;
+        user.fingerUserHex = finger;
+        if (id == null || featureEdited) user.fingerFeatureHex = feature;
+        user.updatedAt = System.currentTimeMillis();
         store.saveAll(users);
     }
 
-    public synchronized void delete(String userId) {
-        int idx = indexOf(userId);
-        if (idx >= 0) {
-            users.remove(idx);
-            rebuildIndex();
+    public synchronized LocalUser getUser(String id) { return require(list(), id); }
+
+    public synchronized void saveCapture(String id, String feature) {
+        List<LocalUser> users = list();
+        LocalUser user = require(users, id);
+        requireEditable(user);
+        user.fingerFeatureHex = feature;
+        user.updatedAt = System.currentTimeMillis();
+        store.saveAll(users);
+    }
+
+    public synchronized void rememberGrant(String id, Grant target) {
+        List<LocalUser> users = list();
+        LocalUser u = require(users, id);
+        requireEditable(u);
+        if (u.findGrant(target) == null) {
+            u.grants.add(target);
             store.saveAll(users);
         }
     }
 
-    public synchronized LocalUser findById(String userId) {
-        int idx = indexOf(userId);
-        return idx >= 0 ? users.get(idx) : null;
-    }
-
-    public synchronized LocalUser findByNfc(String nfc8Hex) {
-        if (TextUtils.isEmpty(nfc8Hex)) return null;
-        String id = nfcIndex.get(nfc8Hex.toUpperCase());
-        return id == null ? null : findById(id);
-    }
-
-    public synchronized LocalUser findByFingerUser(String user8Hex) {
-        if (TextUtils.isEmpty(user8Hex)) return null;
-        String id = fingerIndex.get(user8Hex.toUpperCase());
-        return id == null ? null : findById(id);
-    }
-
-    private int indexOf(String userId) {
-        if (TextUtils.isEmpty(userId)) return -1;
-        for (int i = 0; i < users.size(); i++) {
-            if (userId.equals(users.get(i).id)) return i;
+    public synchronized boolean confirm(String id, Grant target, boolean granted) {
+        List<LocalUser> users = list();
+        LocalUser u = require(users, id);
+        Grant existing = u.findGrant(target);
+        if (existing == null) {
+            if (granted) throw new IllegalStateException("本地缺少授权记录");
+            return false;
         }
-        return -1;
+        boolean previouslyConfirmed = existing.confirmed;
+        if (granted) existing.confirmed = true;
+        else u.grants.remove(existing);
+        if (u.deleting && u.grants.isEmpty()) users.remove(u);
+        store.saveAll(users);
+        return previouslyConfirmed;
     }
 
-    private String newUserId() {
-        String time = new SimpleDateFormat("yyMMddHHmmss", Locale.CHINA).format(new Date());
-        String rnd = UUID.randomUUID().toString().replace("-", "");
-        return "USR-" + time + "-" + rnd.substring(0, 3).toUpperCase();
+    public synchronized LocalUser beginDeletion(String id) {
+        List<LocalUser> users = list();
+        LocalUser user = require(users, id);
+        if (user.legacy) throw new IllegalStateException("请先绑定旧授权所在的锁");
+        user.deleting = true;
+        if (user.grants.isEmpty()) users.remove(user);
+        store.saveAll(users);
+        return user;
     }
 
-    public synchronized String nextFingerUserHex(String gatewayId, String lockId) {
-        String key = "finger_next_id:" + safe(gatewayId) + ":" + safe(lockId);
-        long v = nextPref.getLong(key, 1L);
-        if (v < 1) v = 1;
-        if (v > 0xFFFFFFFFL) v = 1; // wrap
-        String hex = String.format(Locale.US, "%08X", v);
-        nextPref.edit().putLong(key, v + 1).apply();
-        return hex;
+    public synchronized void clearConfirmedCards(String gateway, String lock) {
+        List<LocalUser> users = list();
+        for (LocalUser user : users) {
+            user.grants.removeIf(g -> g.kind == Kind.CARD && g.gateway.equals(gateway) && g.lock.equals(lock));
+        }
+        users.removeIf(user -> user.deleting && user.grants.isEmpty());
+        store.saveAll(users);
     }
 
-    private String safe(String s) { return s == null ? "" : s; }
+    public synchronized String nextFingerUserHex(String gateway, String lock) {
+        String key = "finger_next_id:" + gateway + ":" + lock;
+        List<LocalUser> users = list();
+        long number = Math.max(1, nextIds.getLong(key, 1));
+        while (number <= 0xFFFFFFFFL) {
+            String code = String.format(Locale.ROOT, "%08X", number++);
+            if (users.stream().noneMatch(u -> owns(u, Kind.FINGER, code))) {
+                if (!nextIds.edit().putLong(key, number).commit()) throw new IllegalStateException("指纹编号未能保存");
+                return code;
+            }
+        }
+        throw new IllegalStateException("可用指纹编号已用尽");
+    }
 }
-

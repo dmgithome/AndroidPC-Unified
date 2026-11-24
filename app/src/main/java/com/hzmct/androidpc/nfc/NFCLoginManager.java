@@ -174,15 +174,7 @@ public class NFCLoginManager {
                 return;
             }
 
-            // 2) 若已登录，则先按开关执行“验证即开门”，随后仍进行登录切换
-            if (sessionManager.isSessionActive()) {
-                if (isOpenOnCardVerifyEnabled()) {
-                    verifyOnlyAndMaybeOpen(cardId, deviceIp);
-                }
-            }
-
-            // 3) 无论是否已登录，都发起NFC登录并切换为刷卡用户
-            performNFCLogin(cardId, deviceIp);
+            performNFCLogin(cardId, deviceIp, sessionManager.isSessionActive());
         } catch (Exception e) {
             LogUtils.e(TAG, "处理NFC登录失败: " + e.getMessage());
             showErrorMessage("登录处理异常");
@@ -190,79 +182,9 @@ public class NFCLoginManager {
     }
 
     /**
-     * 已登录场景：仅进行NFC卡验证，成功后按开关尝试开门（不改动会话、不跳转、不提示）。
-     */
-    private void verifyOnlyAndMaybeOpen(String cardId, String deviceIp) {
-        LogUtils.i(TAG, "开始NFC卡验证(已登录)：" + cardId + ", IP: " + deviceIp);
-        networkAuthService.loginByNFC(cardId, deviceIp, new NetworkAuthService.AuthCallback() {
-            @Override
-            public void onSuccess(UserInfo userInfo, String successMessage) {
-                // 不修改本地会话，仅作为验证通过的信号
-                LogUtils.i(TAG, "NFC卡验证通过(已登录)：" + userInfo.getUsername());
-                maybeOpenAfterCardVerifySuccess();
-            }
-
-            @Override
-            public void onFailure(String errorMessage) {
-                LogUtils.w(TAG, "NFC卡验证失败(已登录)：" + errorMessage);
-            }
-        });
-    }
-
-    /**
-     * 刷卡验证成功后的自动开门尝试（遵循设置与防抖）。
-     * - 读取 SmartLockPrefs.open_on_card_verify_success。
-     * - 1秒防抖，与登录开门共用同一时间戳，避免短时间重复。
-     * - 仅记日志，不做UI提示。
-     */
-    private void maybeOpenAfterCardVerifySuccess() {
-        try {
-            android.content.SharedPreferences sl = context.getSharedPreferences("SmartLockPrefs", Context.MODE_PRIVATE);
-            boolean enabled = sl.getBoolean("open_on_card_verify_success", false);
-            if (!enabled) {
-                LogUtils.i(TAG, "验证即开门：设置未开启，跳过");
-                return;
-            }
-
-            long now = System.currentTimeMillis();
-            long last = lastAutoOpenAtMs.get();
-            if (now - last < AUTO_OPEN_DEBOUNCE_MS) {
-                LogUtils.w(TAG, "验证即开门：防抖生效，忽略本次触发");
-                return;
-            }
-            lastAutoOpenAtMs.set(now);
-
-            new Thread(() -> {
-                try {
-                    SmartLockCommandSender sender = new SmartLockCommandSender(context);
-                    SmartLockCommandSender.Result r = sender.openDoor();
-                    if (r.ok) {
-                        LogUtils.i(TAG, "验证即开门：指令已下发");
-                    } else {
-                        LogUtils.w(TAG, "验证即开门失败：" + r.message);
-                    }
-                } catch (Throwable t) {
-                    LogUtils.e(TAG, "验证即开门异常: " + t.getMessage());
-                }
-            }, "verify-open-door").start();
-        } catch (Throwable t) {
-            LogUtils.e(TAG, "验证即开门流程异常", t);
-        }
-    }
-
-    private boolean isOpenOnCardVerifyEnabled() {
-        try {
-            android.content.SharedPreferences sl = context.getSharedPreferences("SmartLockPrefs", Context.MODE_PRIVATE);
-            return sl.getBoolean("open_on_card_verify_success", false);
-        } catch (Throwable t) {
-            return false;
-        }
-    }
-    
-    /**
      * 执行NFC登录（调用API）
      */
-    private void performNFCLogin(String cardId, String deviceIp) {
+    private void performNFCLogin(String cardId, String deviceIp, boolean wasLoggedIn) {
         LogUtils.i(TAG, "开始NFC API登录: " + cardId + ", IP: " + deviceIp);
         
         // 调用网络认证服务
@@ -289,7 +211,7 @@ public class NFCLoginManager {
                         provideLoginSuccessFeedback(userInfo.getUsername());
 
                         // 如开启"刷卡登录后自动开门"，尝试下发开门指令和NFC卡号授权（无UI提示，失败仅记日志）
-                        maybeAutoOpenAfterNfcSuccess(cardId);
+                        maybeAutoOpenAfterNfcSuccess(cardId, wasLoggedIn);
 
                         // 跳转到主界面
                         navigateToMainActivity();
@@ -313,7 +235,7 @@ public class NFCLoginManager {
         });
     }
 
-    // 已登录仅验证流程与“验证即开门”已移除：刷卡统一触发登录与会话切换
+    // 每次刷卡的登录结果同时用于会话切换和已配置的门锁操作。
 
     /**
      * NFC登录成功后的自动开门和NFC卡号授权（使用串行命令队列，等待上行响应确认）
@@ -326,11 +248,12 @@ public class NFCLoginManager {
      *
      * @param decimalCardId 十进制NFC卡号
      */
-    private void maybeAutoOpenAfterNfcSuccess(String decimalCardId) {
+    private void maybeAutoOpenAfterNfcSuccess(String decimalCardId, boolean wasLoggedIn) {
         try {
             android.content.SharedPreferences sl = context.getSharedPreferences("SmartLockPrefs", Context.MODE_PRIVATE);
-            boolean enabled = sl.getBoolean("auto_open_after_nfc_login", false);
-            if (!enabled) {
+            boolean authorizeCard = sl.getBoolean("auto_open_after_nfc_login", false);
+            boolean openOnVerify = wasLoggedIn && sl.getBoolean("open_on_card_verify_success", false);
+            if (!authorizeCard && !openOnVerify) {
                 LogUtils.i(TAG, "自动开门/授权：设置未开启，跳过");
                 return;
             }
@@ -343,7 +266,7 @@ public class NFCLoginManager {
             }
             lastAutoOpenAtMs.set(now);
 
-            SmartLockCommandSender sender = new SmartLockCommandSender(context);
+            SmartLockCommandSender sender = SmartLockCommandSender.get(context);
             String hex8 = SmartLockCommandSender.decimalToHex8Reversed(decimalCardId);
             LogUtils.i(TAG, "自动开门/授权：开始执行 卡号=" + decimalCardId + " -> HEX=" + hex8);
 
@@ -362,7 +285,7 @@ public class NFCLoginManager {
             });
 
             // 2. 提交NFC授权命令（队列会串行执行，自动等待开门完成）
-            if (decimalCardId != null && !decimalCardId.isEmpty()) {
+            if (authorizeCard && decimalCardId != null && !decimalCardId.isEmpty()) {
                 sender.authorizeNfcAsync(decimalCardId, true, true, new SmartLockCommandSender.AsyncCallback() {
                     @Override
                     public void onSuccess(String message) {
@@ -374,8 +297,6 @@ public class NFCLoginManager {
                         LogUtils.w(TAG, "自动NFC授权：失败 - " + errorMessage + " (卡号=" + decimalCardId + " -> " + hex8 + ")");
                     }
                 });
-            } else {
-                LogUtils.w(TAG, "自动NFC授权：卡号为空，跳过");
             }
 
         } catch (Throwable t) {

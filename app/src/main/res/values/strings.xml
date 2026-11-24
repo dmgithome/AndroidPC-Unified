@@ -93,6 +93,7 @@
     <string name="tip_data_deleted">数据已删除</string>
     
     <!-- 版本信息 -->
+    <string name="splash_version">版本 %1$s</string>
     <string name="version_info">版本信息</string>
     <string name="version_name">版本号：%s</string>
     <string name="version_code">构建号：%d</string>
@@ -307,7 +308,13 @@
     <string name="close_offline_banner">关闭本次提醒</string>
     <string name="label_offline_alert_delay_sec">报警延时(秒)</string>
     <string name="label_rfid_heartbeat_interval_sec">RFID 心跳间隔(秒)</string>
-    <string name="rfid_status_placeholder">RFID 在线状态：未知（占位）</string>
+    <string name="rfid_status_format">RFID 状态：%1$s</string>
+    <string name="device_status_format">状态：%1$s</string>
+    <string name="rfid_checking">检测中</string>
+    <string name="rfid_online">在线</string>
+    <string name="rfid_offline">离线</string>
+    <string name="rfid_disabled">监控已停用</string>
+    <string name="rfid_unconfigured">未配置读写器</string>
     <!-- 本地用户管理 -->
     <string name="user_management">用户管理</string>
     <string name="add_user">新增用户</string>

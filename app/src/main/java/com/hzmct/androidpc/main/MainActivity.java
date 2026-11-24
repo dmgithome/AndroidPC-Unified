@@ -24,6 +24,10 @@ import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.navigation.NavigationView;
 import com.hzmct.androidpc.R;
+import com.hzmct.androidpc.common.status.DeviceStatusCenter;
+import com.hzmct.androidpc.common.status.DeviceStatusCenter.DeviceStatus;
+import com.hzmct.androidpc.common.status.StatusViewModel;
+import com.hzmct.androidpc.rfid.service.RfidStatus;
 import com.hzmct.androidpc.common.ui.BaseActivity;
 import com.hzmct.androidpc.common.manager.SessionManager;
 import com.hzmct.androidpc.common.model.UserInfo;
@@ -344,10 +348,7 @@ public class MainActivity extends BaseActivity {
 
             // 初始化 MQTT 状态与设置入口
             initMqttStatus(view);
-            updateMqttStatus(view);
-            updateSmartLockStatus(view);
-            updateOfflineBanner(view);
-            updateStatusIcons(view);
+            renderDeviceStatus(view, DeviceStatusCenter.get(requireContext()).snapshot());
 
             // 绑定并渲染用户信息（用户名 + 角色）
             bindUserInfoViews(view);
@@ -361,16 +362,15 @@ public class MainActivity extends BaseActivity {
             // 触发后台加载未读数
             abnormalViewModel.refreshUnreadCount();
 
-            // 订阅集中状态仓库（Repository → LiveData），统一驱动主页状态更新
-            try {
-                com.hzmct.androidpc.common.status.StatusViewModel vm =
-                        new ViewModelProvider(requireActivity()).get(com.hzmct.androidpc.common.status.StatusViewModel.class);
-                vm.getStatus().observe(getViewLifecycleOwner(), s -> {
-                    updateSmartLockStatus(view);
-                    updateOfflineBanner(view);
-                    updateStatusIcons(view);
-                });
-            } catch (Throwable ignore) {}
+            StatusViewModel vm = new ViewModelProvider(requireActivity()).get(StatusViewModel.class);
+            vm.getStatus().observe(getViewLifecycleOwner(), status -> renderDeviceStatus(view, status));
+        }
+
+        private void renderDeviceStatus(View view, DeviceStatus status) {
+            updateMqttStatus(view, status.mqttOnline);
+            updateSmartLockStatus(view, status);
+            updateStatusIcons(view, status);
+            updateOfflineBanner(view, status);
         }
 
         private void bindUserInfoViews(@NonNull View root) {
@@ -395,43 +395,12 @@ public class MainActivity extends BaseActivity {
             } catch (Throwable ignore) { /* 安全兜底，避免崩溃 */ }
         }
 
-        private final android.content.BroadcastReceiver smartLockStatusReceiver = new android.content.BroadcastReceiver() {
-            @Override public void onReceive(Context context, Intent intent) {
-                if (intent == null) return;
-                if ("com.hzmct.androidpc.smartlock.STATUS_UPDATE".equals(intent.getAction())) {
-                    View v = getView();
-                    if (v != null) {
-                        updateSmartLockStatus(v);
-                        updateOfflineBanner(v);
-                        updateStatusIcons(v);
-                    }
-                }
-            }
-        };
-
         @Override
         public void onResume() {
             super.onResume();
-            // 会话可能因 NFC 切换而变化，回到前台时刷新展示
             updateUserInfoBanner();
-            try {
-                android.content.IntentFilter f = new android.content.IntentFilter("com.hzmct.androidpc.smartlock.STATUS_UPDATE");
-                requireContext().registerReceiver(smartLockStatusReceiver, f);
-            } catch (Throwable ignored) {}
-            View v = getView();
-            if (v != null) updateSmartLockStatus(v);
-            View v2 = getView();
-            if (v2 != null) updateMqttStatus(v2);
-            View v3 = getView();
-            if (v3 != null) updateOfflineBanner(v3);
         }
 
-        @Override
-        public void onPause() {
-            super.onPause();
-            try { requireContext().unregisterReceiver(smartLockStatusReceiver); } catch (Throwable ignored) {}
-        }
-        
         /**
          * 初始化卡片视图
          */
@@ -462,74 +431,58 @@ public class MainActivity extends BaseActivity {
             }
         }
 
-        private void updateMqttStatus(@NonNull View view) {
+        private void updateMqttStatus(@NonNull View view, boolean connected) {
             try {
                 TextView tv = view.findViewById(R.id.tv_mqtt_status);
                 if (tv != null) {
-                    com.hzmct.androidpc.common.AndroidPCApplication app = (com.hzmct.androidpc.common.AndroidPCApplication) requireActivity().getApplication();
-                    com.hzmct.androidpc.lock.util.SimpleMqttClientManager mgr = app.getMqttClientManager();
-                    boolean connected = (mgr != null) && mgr.isConnected();
                     tv.setText(connected ? getString(R.string.mqtt_connected) : getString(R.string.mqtt_disconnected));
                     tv.setTextColor(getResources().getColor(connected ? android.R.color.holo_green_dark : android.R.color.holo_red_dark));
                 }
             } catch (Throwable ignore) {}
         }
 
-        private void updateStatusIcons(@NonNull View view) {
+        private void updateStatusIcons(@NonNull View view, DeviceStatus status) {
             try {
                 android.widget.ImageView sSmart = view.findViewById(R.id.status_smart_lock);
                 android.widget.ImageView sMqtt = view.findViewById(R.id.status_mqtt);
                 android.widget.ImageView sRfid = view.findViewById(R.id.status_rfid);
-                android.content.SharedPreferences sp = requireContext().getSharedPreferences("OnlineStatePrefs", android.content.Context.MODE_PRIVATE);
-                boolean gw = sp.getBoolean("gateway_online", false);
-                boolean lk = sp.getBoolean("lock_online", false);
-                boolean mq = sp.getBoolean("mqtt_online", false);
-                boolean rf = sp.getBoolean("rfid_online", false);
                 if (sSmart != null) {
-                    int color;
-                    if (gw && lk) color = android.R.color.holo_green_dark;
-                    else if (gw || lk) color = android.R.color.holo_orange_dark;
-                    else color = android.R.color.holo_red_dark;
+                    int color = smartLockColor(status);
                     sSmart.setImageTintList(android.content.res.ColorStateList.valueOf(getResources().getColor(color)));
                 }
                 if (sMqtt != null) {
-                    int color = mq ? android.R.color.holo_green_dark : android.R.color.holo_red_dark;
+                    int color = status.mqttOnline ? android.R.color.holo_green_dark : android.R.color.holo_red_dark;
                     sMqtt.setImageTintList(android.content.res.ColorStateList.valueOf(getResources().getColor(color)));
                 }
+                status.rfidStatus.render(view.findViewById(R.id.tv_rfid_status), R.string.rfid_status_format);
                 if (sRfid != null) {
-                    int color = rf ? android.R.color.holo_green_dark : android.R.color.holo_red_dark;
-                    sRfid.setImageTintList(android.content.res.ColorStateList.valueOf(getResources().getColor(color)));
+                    sRfid.setImageTintList(android.content.res.ColorStateList.valueOf(requireContext().getColor(status.rfidStatus.color)));
                 }
             } catch (Throwable ignore) {}
         }
 
-        private void updateSmartLockStatus(@NonNull View view) {
+        private int smartLockColor(DeviceStatus status) {
+            if (!status.gatewayConfigured) return android.R.color.darker_gray;
+            if (status.gatewayOnline && status.lockOnline) return android.R.color.holo_green_dark;
+            if (status.gatewayOnline || status.lockOnline) return android.R.color.holo_orange_dark;
+            return android.R.color.holo_red_dark;
+        }
+
+        private void updateSmartLockStatus(@NonNull View view, DeviceStatus status) {
             try {
                 TextView tv = view.findViewById(R.id.tv_smart_lock_status);
                 if (tv == null) return;
-                com.hzmct.androidpc.common.AndroidPCApplication app = (com.hzmct.androidpc.common.AndroidPCApplication) requireActivity().getApplication();
-                com.hzmct.androidpc.lock.util.SimpleMqttClientManager mgr = app.getMqttClientManager();
-                boolean connected = (mgr != null) && mgr.isConnected();
-                android.content.SharedPreferences sp = requireContext().getSharedPreferences("SmartLockPrefs", android.content.Context.MODE_PRIVATE);
-                String gw = sp.getString("gateway_id", "");
-                if (!connected) {
-                    tv.setText(getString(R.string.status_gateway_not_connected));
-                    tv.setTextColor(getResources().getColor(android.R.color.holo_red_dark));
+                tv.setTextColor(getResources().getColor(smartLockColor(status)));
+                if (!status.gatewayConfigured) {
+                    tv.setText(R.string.status_not_configured);
                     return;
                 }
-                if (gw == null || gw.trim().isEmpty()) {
-                    tv.setText(getString(R.string.status_not_configured));
-                    tv.setTextColor(getResources().getColor(android.R.color.darker_gray));
-                    return;
-                }
-                boolean gwOnline = sp.getBoolean("gateway_online", false);
-                boolean lockOnline = sp.getBoolean("lock_online", false);
+                boolean gwOnline = status.gatewayOnline;
+                boolean lockOnline = status.lockOnline;
                 String gwText = gwOnline ? getString(R.string.status_gateway_online) : getString(R.string.status_gateway_offline);
                 String lkText = lockOnline ? getString(R.string.status_lock_online) : getString(R.string.status_lock_offline);
                 String summary = gwText + "；" + lkText;
                 tv.setText(summary);
-                int color = (gwOnline && lockOnline) ? android.R.color.holo_green_dark : (gwOnline ? android.R.color.holo_orange_dark : android.R.color.darker_gray);
-                tv.setTextColor(getResources().getColor(color));
             } catch (Throwable ignore) {}
         }
         
@@ -571,34 +524,29 @@ public class MainActivity extends BaseActivity {
             activity.startActivity(intent);
         }
 
-        private void updateOfflineBanner(@NonNull View view) {
+        private void updateOfflineBanner(@NonNull View view, DeviceStatus status) {
             try {
                 View banner = view.findViewById(R.id.banner_offline);
                 TextView tv = view.findViewById(R.id.tv_offline_summary);
                 View btn = view.findViewById(R.id.btn_close_offline_banner);
                 if (banner == null || tv == null || btn == null) return;
-                android.content.SharedPreferences sp = requireContext().getSharedPreferences("OnlineStatePrefs", android.content.Context.MODE_PRIVATE);
-                boolean gw = sp.getBoolean("gateway_online", false);
-                boolean lk = sp.getBoolean("lock_online", false);
-                boolean mq = sp.getBoolean("mqtt_online", false);
-                boolean rf = sp.getBoolean("rfid_online", false);
                 com.hzmct.androidpc.settings.AlertSettings as = new com.hzmct.androidpc.settings.AlertSettings(requireContext());
-                boolean alertActive = sp.getBoolean("alert_active", false);
-                boolean show = as.isBannerEnabled() && alertActive;
+                java.util.List<String> parts = new java.util.ArrayList<>();
+                if (!status.gatewayOnline) parts.add("网关");
+                if (!status.lockOnline) parts.add("智能锁");
+                if (!status.mqttOnline) parts.add("MQTT");
+                if (status.rfidStatus == RfidStatus.OFFLINE) parts.add("RFID");
+                boolean show = as.isBannerEnabled() && status.alertActive && !parts.isEmpty();
                 banner.setVisibility(show ? View.VISIBLE : View.GONE);
                 if (show) {
-                    java.util.List<String> parts = new java.util.ArrayList<>();
-                    if (!gw) parts.add("网关");
-                    if (!lk) parts.add("智能锁");
-                    if (!mq) parts.add("MQTT");
-                    if (!rf) parts.add("RFID");
                     tv.setText("离线提醒：" + android.text.TextUtils.join("/", parts));
                     btn.setOnClickListener(x -> {
                         // 仅静音当前离线事件：记录 muted_event_seq = 当前 seq
+                        android.content.SharedPreferences sp = requireContext().getSharedPreferences("OnlineStatePrefs", Context.MODE_PRIVATE);
                         long seq = sp.getLong("offline_event_seq", 0L);
                         sp.edit().putLong("muted_event_seq", seq).apply();
                         try { com.hzmct.androidpc.smartlock.util.OnlineEventLogger.get(requireContext().getApplicationContext()).refreshAlert(); } catch (Throwable ignore) {}
-                        updateOfflineBanner(view);
+                        updateOfflineBanner(view, DeviceStatusCenter.get(requireContext()).snapshot());
                     });
                 }
             } catch (Throwable ignore) {}
@@ -617,6 +565,5 @@ public class MainActivity extends BaseActivity {
             } catch (Throwable ignore) {}
         }
 
-        // 保留上方 onResume（注册广播+刷新状态），移除重复的 onResume 定义
     }
 }

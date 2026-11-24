@@ -1,299 +1,189 @@
 package com.hzmct.androidpc.rfid.data;
 
+import android.content.ContentValues;
 import android.content.Context;
-import android.util.Log;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.database.DatabaseUtils;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+import android.util.AtomicFile;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
 public class AbnormalLogRepository {
-    private static final String TAG = "AbnormalLogRepo";
-    private final File file;
-    private final Object lock = new Object();
-    private final Context context; // 用于访问 SharedPreferences
-
-    // 内存缓存：避免重复读取文件
-    private List<AbnormalRecord> cachedRecords = null;
-    private long cacheTimestamp = 0;
-    private Integer cachedUnreadCount = null;
+    private static final String TABLE = "records";
+    private static final String ORDER = "timestamp DESC, rowid DESC";
+    private static final String[] COLUMNS = {"id", "batchId", "timestamp", "rfid", "title",
+            "detailJson", "unread", "action", "errorType"};
+    private static final java.util.Set<Runnable> changeListeners = new java.util.concurrent.CopyOnWriteArraySet<>();
+    public void observeChanges(Runnable listener) { changeListeners.add(listener); }
+    public void stopObserving(Runnable listener) { changeListeners.remove(listener); }
+    private static int changed(int count) {
+        if (count > 0) for (Runnable listener : changeListeners) listener.run();
+        return count;
+    }
+    private final Database helper;
+    private final SharedPreferences cleanupSettings;
 
     public AbnormalLogRepository(Context ctx) {
-        File dir = new File(ctx.getFilesDir(), "abnormal");
-        if (!dir.exists()) dir.mkdirs();
-        this.file = new File(dir, "records.json");
-        this.context = ctx;
+        Context app = ctx.getApplicationContext();
+        helper = Database.get(app);
+        cleanupSettings = app.getSharedPreferences("AbnormalCleanupSettings", Context.MODE_PRIVATE);
     }
 
-    public void add(AbnormalRecord rec) {
-        synchronized (lock) {
-            List<AbnormalRecord> list = loadAllInternal();
-            if (rec.id == null) rec.id = UUID.randomUUID().toString();
-            list.add(rec);
-            saveAllInternal(list);
-            invalidateCache(); // 清除缓存
+    private static class Database extends SQLiteOpenHelper {
+        private static Database instance;
+        private final File legacy;
 
-            // 自动清理（如果启用）
-            tryAutoCleanup();
+        static synchronized Database get(Context ctx) {
+            if (instance == null) instance = new Database(ctx);
+            return instance;
         }
-    }
 
-    /**
-     * 尝试执行自动清理（如果启用）
-     * 线程安全：调用者必须持有 lock
-     */
-    private void tryAutoCleanup() {
-        try {
-            if (context == null) return;
-
-            android.content.SharedPreferences prefs =
-                context.getSharedPreferences("AbnormalCleanupSettings", Context.MODE_PRIVATE);
-
-            boolean autoCleanup = prefs.getBoolean("auto_cleanup", false);
-            if (!autoCleanup) return;
-
-            int maxRecords = prefs.getInt("max_records", 1000);
-            int daysToKeep = prefs.getInt("days_to_keep", 30);
-
-            CleanupPolicy policy = new CleanupPolicy(maxRecords, daysToKeep, true);
-            int cleaned = cleanupOldRecordsInternal(policy);
-
-            if (cleaned > 0) {
-                Log.i(TAG, "Auto cleanup: removed " + cleaned + " old records");
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Auto cleanup failed", e);
+        private Database(Context app) {
+            super(app, "rfid_abnormal.db", null, 1);
+            legacy = new File(app.getFilesDir(), "abnormal/records.json");
         }
-    }
 
-    public List<AbnormalRecord> listAll() {
-        synchronized (lock) {
-            List<AbnormalRecord> list = getOrLoadCache();
-            // 创建新列表副本并排序，避免修改缓存
-            List<AbnormalRecord> result = new ArrayList<>(list);
-            result.sort(Comparator.comparingLong((AbnormalRecord r) -> r.timestamp).reversed());
-            return result;
-        }
-    }
-
-    public int unreadCount() {
-        synchronized (lock) {
-            // 优先使用缓存的未读数
-            if (cachedUnreadCount != null && isCacheValid()) {
-                return cachedUnreadCount;
-            }
-            // 计算并缓存
-            int c = 0;
-            for (AbnormalRecord r : getOrLoadCache()) {
-                if (r.unread) c++;
-            }
-            cachedUnreadCount = c;
-            return c;
-        }
-    }
-
-    public void markAllRead() {
-        synchronized (lock) {
-            List<AbnormalRecord> list = loadAllInternal();
-            for (AbnormalRecord r : list) r.unread = false;
-            saveAllInternal(list);
-            invalidateCache(); // 清除缓存
-        }
-    }
-
-    public void markBatchRead(long batchId) {
-        synchronized (lock) {
-            List<AbnormalRecord> list = loadAllInternal();
-            for (AbnormalRecord r : list) if (r.batchId == batchId) r.unread = false;
-            saveAllInternal(list);
-            invalidateCache(); // 清除缓存
-        }
-    }
-
-    public void deleteBatch(long batchId) {
-        synchronized (lock) {
-            List<AbnormalRecord> list = loadAllInternal();
-            List<AbnormalRecord> kept = new ArrayList<>();
-            for (AbnormalRecord r : list) if (r.batchId != batchId) kept.add(r);
-            saveAllInternal(kept);
-            invalidateCache(); // 清除缓存
-        }
-    }
-
-    public List<AbnormalRecord> listByBatch(long batchId) {
-        synchronized (lock) {
-            List<AbnormalRecord> list = getOrLoadCache();
-            List<AbnormalRecord> res = new ArrayList<>();
-            for (AbnormalRecord r : list) if (r.batchId == batchId) res.add(r);
-            res.sort(Comparator.comparingLong((AbnormalRecord r) -> r.timestamp).reversed());
-            return res;
-        }
-    }
-
-    private List<AbnormalRecord> loadAllInternal() {
-        if (!file.exists()) return new ArrayList<>();
-        try (BufferedReader br = new BufferedReader(new FileReader(file))) {
-            StringBuilder sb = new StringBuilder();
-            String line;
-            while ((line = br.readLine()) != null) sb.append(line);
-            JSONArray arr = new JSONArray(sb.toString());
-            List<AbnormalRecord> list = new ArrayList<>();
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject o = arr.getJSONObject(i);
-                AbnormalRecord r = new AbnormalRecord();
-                r.id = o.optString("id", null);
-                r.batchId = o.optLong("batchId", 0);
-                r.timestamp = o.optLong("timestamp", System.currentTimeMillis());
-                r.rfid = o.optString("rfid", null);
-                r.title = o.optString("title", "");
-                r.detailJson = o.optString("detailJson", "");
-                r.unread = o.optBoolean("unread", true);
-                r.action = parseAction(o.optString("action", "UNKNOWN"));
-                r.errorType = parseError(o.optString("errorType", "NETWORK_TIMEOUT"));
-                list.add(r);
-            }
-            return list;
-        } catch (Exception e) {
-            Log.e(TAG, "loadAll failed", e);
-            return new ArrayList<>();
-        }
-    }
-
-    private void saveAllInternal(List<AbnormalRecord> list) {
-        JSONArray arr = new JSONArray();
-        for (AbnormalRecord r : list) {
-            JSONObject o = new JSONObject();
+        @Override public void onCreate(SQLiteDatabase db) {
+            db.execSQL("CREATE TABLE records (id TEXT PRIMARY KEY NOT NULL, batchId INTEGER NOT NULL, "
+                    + "timestamp INTEGER NOT NULL, rfid TEXT, title TEXT, detailJson TEXT, "
+                    + "unread INTEGER NOT NULL, action TEXT NOT NULL, errorType TEXT NOT NULL)");
+            db.execSQL("CREATE INDEX records_batch ON records(batchId)");
+            db.execSQL("CREATE INDEX records_time ON records(timestamp)");
+            // SQLiteOpenHelper 将首次建表、导入和版本号写入放在同一事务中。
+            if (!legacy.exists()) return;
             try {
-                o.put("id", r.id);
-                o.put("batchId", r.batchId);
-                o.put("timestamp", r.timestamp);
-                o.put("rfid", r.rfid);
-                o.put("title", r.title);
-                o.put("detailJson", r.detailJson);
-                o.put("unread", r.unread);
-                o.put("action", r.action == null ? "UNKNOWN" : r.action.name());
-                o.put("errorType", r.errorType == null ? "NETWORK_TIMEOUT" : r.errorType.name());
-            } catch (JSONException ignored) {}
-            arr.put(o);
-        }
-        try (BufferedWriter bw = new BufferedWriter(new FileWriter(file, false))) {
-            bw.write(arr.toString());
-        } catch (Exception e) {
-            Log.e(TAG, "saveAll failed", e);
-        }
-    }
-
-    private AbnormalRecord.ActionGuess parseAction(String s) {
-        try { return AbnormalRecord.ActionGuess.valueOf(s); } catch (Exception e) { return AbnormalRecord.ActionGuess.UNKNOWN; }
-    }
-    private AbnormalRecord.ErrorType parseError(String s) {
-        try { return AbnormalRecord.ErrorType.valueOf(s); } catch (Exception e) { return AbnormalRecord.ErrorType.NETWORK_TIMEOUT; }
-    }
-
-    /**
-     * 获取或加载缓存数据
-     * 线程安全：调用者必须持有 lock
-     */
-    private List<AbnormalRecord> getOrLoadCache() {
-        if (isCacheValid()) {
-            return cachedRecords;
-        }
-        // 缓存失效，重新加载
-        cachedRecords = loadAllInternal();
-        cacheTimestamp = System.currentTimeMillis();
-        return cachedRecords;
-    }
-
-    /**
-     * 检查缓存是否有效
-     * 线程安全：调用者必须持有 lock
-     */
-    private boolean isCacheValid() {
-        if (cachedRecords == null) return false;
-        // 检查文件是否被外部修改
-        long fileModified = file.exists() ? file.lastModified() : 0;
-        return fileModified <= cacheTimestamp;
-    }
-
-    /**
-     * 清除所有缓存
-     * 线程安全：调用者必须持有 lock
-     */
-    private void invalidateCache() {
-        cachedRecords = null;
-        cachedUnreadCount = null;
-        cacheTimestamp = 0;
-    }
-
-    // ==================== 分页查询功能 ====================
-
-    /**
-     * 分页获取记录列表（按时间倒序）
-     * @param pageIndex 页索引（从 0 开始）
-     * @param pageSize 每页大小
-     * @return 当前页的记录列表
-     */
-    public List<AbnormalRecord> listPaged(int pageIndex, int pageSize) {
-        synchronized (lock) {
-            List<AbnormalRecord> all = getOrLoadCache();
-            // 创建副本并排序
-            List<AbnormalRecord> sorted = new ArrayList<>(all);
-            sorted.sort(Comparator.comparingLong((AbnormalRecord r) -> r.timestamp).reversed());
-
-            // 计算分页范围
-            int startIndex = pageIndex * pageSize;
-            int endIndex = Math.min(startIndex + pageSize, sorted.size());
-
-            if (startIndex >= sorted.size()) {
-                return new ArrayList<>(); // 超出范围，返回空列表
+                JSONArray items = new JSONArray(new String(Files.readAllBytes(legacy.toPath()), StandardCharsets.UTF_8));
+                for (int i = 0; i < items.length(); i++) {
+                    JSONObject item = items.getJSONObject(i);
+                    AbnormalRecord r = new AbnormalRecord();
+                    r.id = item.optString("id", null);
+                    r.batchId = item.optLong("batchId", 0);
+                    r.timestamp = item.optLong("timestamp", 0);
+                    r.rfid = item.optString("rfid", null);
+                    r.title = item.optString("title", "");
+                    r.detailJson = item.optString("detailJson", "");
+                    r.unread = item.optBoolean("unread", true);
+                    r.action = action(item.optString("action"));
+                    r.errorType = errorType(item.optString("errorType"));
+                    db.insertOrThrow(TABLE, null, values(r));
+                }
+            } catch (JSONException | IOException e) {
+                throw new IllegalStateException("导入旧异常记录失败，原文件已保留", e);
             }
+        }
 
-            return new ArrayList<>(sorted.subList(startIndex, endIndex));
+        @Override public void onUpgrade(SQLiteDatabase db, int from, int to) {
+            throw new IllegalStateException("未知的异常记录数据库版本 " + from);
         }
     }
 
-    /**
-     * 获取记录总数
-     */
+    private static AbnormalRecord.ActionGuess action(String s) {
+        try { return AbnormalRecord.ActionGuess.valueOf(s); }
+        catch (IllegalArgumentException e) { return AbnormalRecord.ActionGuess.UNKNOWN; }
+    }
+
+    private static AbnormalRecord.ErrorType errorType(String s) {
+        try { return AbnormalRecord.ErrorType.valueOf(s); }
+        catch (IllegalArgumentException e) { return AbnormalRecord.ErrorType.NETWORK_TIMEOUT; }
+    }
+
+    private static ContentValues values(AbnormalRecord r) {
+        if (r.id == null || r.id.isEmpty()) r.id = UUID.randomUUID().toString();
+        ContentValues v = new ContentValues();
+        v.put("id", r.id);
+        v.put("batchId", r.batchId);
+        v.put("timestamp", r.timestamp);
+        v.put("rfid", r.rfid);
+        v.put("title", r.title);
+        v.put("detailJson", r.detailJson);
+        v.put("unread", r.unread);
+        v.put("action", (r.action == null ? AbnormalRecord.ActionGuess.UNKNOWN : r.action).name());
+        v.put("errorType", (r.errorType == null ? AbnormalRecord.ErrorType.NETWORK_TIMEOUT : r.errorType).name());
+        return v;
+    }
+
+    public void add(AbnormalRecord r) {
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.insertOrThrow(TABLE, null, values(r));
+            if (cleanupSettings.getBoolean("auto_cleanup", false)) {
+                cleanup(db, cleanupSettings.getInt("max_records", 1000), cleanupSettings.getInt("days_to_keep", 30));
+            }
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+        changed(1);
+    }
+
+    private List<AbnormalRecord> query(String where, String[] args, String limit) {
+        List<AbnormalRecord> result = new ArrayList<>();
+        try (Cursor c = helper.getReadableDatabase().query(TABLE, COLUMNS, where, args, null, null, ORDER, limit)) {
+            while (c.moveToNext()) {
+                AbnormalRecord r = new AbnormalRecord();
+                r.id = c.getString(0);
+                r.batchId = c.getLong(1);
+                r.timestamp = c.getLong(2);
+                r.rfid = c.getString(3);
+                r.title = c.getString(4);
+                r.detailJson = c.getString(5);
+                r.unread = c.getInt(6) != 0;
+                r.action = action(c.getString(7));
+                r.errorType = errorType(c.getString(8));
+                result.add(r);
+            }
+        }
+        return result;
+    }
+
+    public List<AbnormalRecord> listAll() { return query(null, null, null); }
+    public List<AbnormalRecord> listByBatch(long batchId) {
+        return query("batchId=?", new String[]{Long.toString(batchId)}, null);
+    }
+    public List<AbnormalRecord> listPaged(int pageIndex, int pageSize) {
+        if (pageIndex < 0 || pageSize <= 0) return new ArrayList<>();
+        return query(null, null, pageSize + " OFFSET " + ((long) pageIndex * pageSize));
+    }
     public int getTotalCount() {
-        synchronized (lock) {
-            return getOrLoadCache().size();
-        }
+        return (int) DatabaseUtils.queryNumEntries(helper.getReadableDatabase(), TABLE);
     }
-
-    /**
-     * 获取总页数
-     */
     public int getTotalPages(int pageSize) {
-        synchronized (lock) {
-            int total = getOrLoadCache().size();
-            return (int) Math.ceil((double) total / pageSize);
-        }
+        return pageSize > 0 ? (int) Math.ceil((double) getTotalCount() / pageSize) : 0;
     }
+    public int unreadCount() {
+        return (int) DatabaseUtils.queryNumEntries(helper.getReadableDatabase(), TABLE, "unread=1");
+    }
+    private void markRead(String where, String[] args) {
+        ContentValues v = new ContentValues();
+        v.put("unread", 0);
+        changed(helper.getWritableDatabase().update(TABLE, v, where, args));
+    }
+    public void markAllRead() { markRead("unread=1", null); }
+    public void markBatchRead(long batchId) { markRead("batchId=?", new String[]{Long.toString(batchId)}); }
+    public void deleteBatch(long batchId) {
+        changed(helper.getWritableDatabase().delete(TABLE, "batchId=?", new String[]{Long.toString(batchId)}));
+    }
+    public int deleteAllRead() { return changed(helper.getWritableDatabase().delete(TABLE, "unread=0", null)); }
+    public int deleteAll() { return changed(helper.getWritableDatabase().delete(TABLE, "1", null)); }
 
-    // ==================== 数据清理功能 ====================
-
-    /**
-     * 清理策略配置
-     */
     public static class CleanupPolicy {
-        public int maxRecords = 1000;        // 最大保留记录数（默认 1000）
-        public int daysToKeep = 30;          // 保留天数（默认 30 天）
-        public boolean autoCleanup = true;   // 是否自动清理
-
+        public int maxRecords = 1000;
+        public int daysToKeep = 30;
+        public boolean autoCleanup = true;
         public CleanupPolicy() {}
-
         public CleanupPolicy(int maxRecords, int daysToKeep, boolean autoCleanup) {
             this.maxRecords = maxRecords;
             this.daysToKeep = daysToKeep;
@@ -301,144 +191,47 @@ public class AbnormalLogRepository {
         }
     }
 
-    /**
-     * 根据策略清理旧数据
-     * @param policy 清理策略
-     * @return 被清理的记录数量
-     */
+    private int cleanup(SQLiteDatabase db, int maxRecords, int days) {
+        long cutoff = System.currentTimeMillis() - Math.max(0, days) * 86400000L;
+        return db.delete(TABLE, "timestamp < ? OR rowid NOT IN (SELECT rowid FROM records ORDER BY "
+                + ORDER + " LIMIT ?)", new String[]{Long.toString(cutoff), Integer.toString(Math.max(0, maxRecords))});
+    }
+
     public int cleanupOldRecords(CleanupPolicy policy) {
-        synchronized (lock) {
-            return cleanupOldRecordsInternal(policy);
-        }
+        return changed(cleanup(helper.getWritableDatabase(), policy.maxRecords, policy.daysToKeep));
     }
 
-    /**
-     * 清理旧数据的内部实现
-     * 线程安全：调用者必须持有 lock
-     */
-    private int cleanupOldRecordsInternal(CleanupPolicy policy) {
-        List<AbnormalRecord> all = loadAllInternal();
-        int originalSize = all.size();
-
-        // 按时间倒序排序
-        all.sort(Comparator.comparingLong((AbnormalRecord r) -> r.timestamp).reversed());
-
-        // 1. 按数量限制清理
-        if (all.size() > policy.maxRecords) {
-            all = new ArrayList<>(all.subList(0, policy.maxRecords));
-        }
-
-        // 2. 按时间限制清理
-        long cutoffTime = System.currentTimeMillis() - (policy.daysToKeep * 24L * 60 * 60 * 1000);
-        List<AbnormalRecord> kept = new ArrayList<>();
-        for (AbnormalRecord r : all) {
-            if (r.timestamp >= cutoffTime) {
-                kept.add(r);
-            }
-        }
-
-        // 保存清理后的数据
-        if (kept.size() < originalSize) {
-            saveAllInternal(kept);
-            invalidateCache();
-            Log.i(TAG, "Cleanup: removed " + (originalSize - kept.size()) + " old records");
-            return originalSize - kept.size();
-        }
-
-        return 0;
-    }
-
-    /**
-     * 删除所有已读记录
-     * @return 被删除的记录数量
-     */
-    public int deleteAllRead() {
-        synchronized (lock) {
-            List<AbnormalRecord> all = loadAllInternal();
-            int originalSize = all.size();
-
-            List<AbnormalRecord> unreadOnly = new ArrayList<>();
-            for (AbnormalRecord r : all) {
-                if (r.unread) {
-                    unreadOnly.add(r);
-                }
-            }
-
-            if (unreadOnly.size() < originalSize) {
-                saveAllInternal(unreadOnly);
-                invalidateCache();
-                Log.i(TAG, "Deleted " + (originalSize - unreadOnly.size()) + " read records");
-                return originalSize - unreadOnly.size();
-            }
-
-            return 0;
-        }
-    }
-
-    /**
-     * 删除所有记录
-     * @return 被删除的记录数量
-     */
-    public int deleteAll() {
-        synchronized (lock) {
-            List<AbnormalRecord> all = loadAllInternal();
-            int count = all.size();
-            if (count > 0) {
-                saveAllInternal(new ArrayList<>());
-                invalidateCache();
-                Log.i(TAG, "Deleted all " + count + " records");
-            }
-            return count;
-        }
-    }
-
-    /**
-     * 导出记录到归档文件
-     * @param archiveFile 归档文件路径
-     * @param deleteAfterExport 导出后是否删除原记录
-     * @return 导出的记录数量
-     */
     public int exportToArchive(File archiveFile, boolean deleteAfterExport) {
-        synchronized (lock) {
-            try {
-                List<AbnormalRecord> all = loadAllInternal();
-                if (all.isEmpty()) return 0;
-
-                // 写入归档文件
-                JSONArray arr = new JSONArray();
-                for (AbnormalRecord r : all) {
-                    JSONObject o = new JSONObject();
-                    o.put("id", r.id);
-                    o.put("batchId", r.batchId);
-                    o.put("timestamp", r.timestamp);
-                    o.put("rfid", r.rfid);
-                    o.put("title", r.title);
-                    o.put("detailJson", r.detailJson);
-                    o.put("unread", r.unread);
-                    o.put("action", r.action == null ? "UNKNOWN" : r.action.name());
-                    o.put("errorType", r.errorType == null ? "NETWORK_TIMEOUT" : r.errorType.name());
-                    arr.put(o);
+        SQLiteDatabase db = helper.getWritableDatabase();
+        int exported = 0;
+        db.beginTransaction();
+        try {
+            List<AbnormalRecord> records = listAll();
+            if (!records.isEmpty()) {
+                JSONArray archive = new JSONArray();
+                for (AbnormalRecord r : records) {
+                    ContentValues fields = values(r);
+                    JSONObject item = new JSONObject();
+                    for (String key : fields.keySet()) item.put(key, fields.get(key));
+                    archive.put(item);
                 }
-
-                try (BufferedWriter bw = new BufferedWriter(new FileWriter(archiveFile, false))) {
-                    bw.write(arr.toString());
+                AtomicFile output = new AtomicFile(archiveFile);
+                FileOutputStream stream = output.startWrite();
+                try {
+                    stream.write(archive.toString().getBytes(StandardCharsets.UTF_8));
+                    output.finishWrite(stream);
+                } catch (IOException e) {
+                    output.failWrite(stream);
+                    throw e;
                 }
-
-                int count = all.size();
-
-                // 如果需要，删除原记录
-                if (deleteAfterExport) {
-                    saveAllInternal(new ArrayList<>());
-                    invalidateCache();
-                }
-
-                Log.i(TAG, "Exported " + count + " records to " + archiveFile.getAbsolutePath());
-                return count;
-
-            } catch (Exception e) {
-                Log.e(TAG, "Export failed", e);
-                return 0;
+                if (deleteAfterExport) db.delete(TABLE, null, null);
             }
-        }
+            db.setTransactionSuccessful();
+            exported = records.size();
+        } catch (IOException | JSONException e) {
+            throw new IllegalStateException("导出异常记录失败", e);
+        } finally { db.endTransaction(); }
+        if (deleteAfterExport) changed(exported);
+        return exported;
     }
 }

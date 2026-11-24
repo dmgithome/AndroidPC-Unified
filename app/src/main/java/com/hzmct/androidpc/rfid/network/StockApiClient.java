@@ -1,9 +1,10 @@
 package com.hzmct.androidpc.rfid.network;
 
+import com.pda.hcw.rfid.EpcFormatter;
 import android.content.Context;
-import com.hzmct.androidpc.common.log.AppLog;
 
-import com.hzmct.androidpc.common.manager.SessionManager;
+import java.util.HashSet;
+import java.util.Set;
 import com.hzmct.androidpc.common.network.NetworkConfig;
 import com.hzmct.androidpc.rfid.network.model.StockResult;
 import com.hzmct.androidpc.common.network.HttpClientProvider;
@@ -14,7 +15,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
-import java.util.concurrent.TimeUnit;
 
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
@@ -23,16 +23,14 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 
 public class StockApiClient {
-    private static final String TAG = "StockApiClient";
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
     private static final String API = "/api/stock/getConsumeOrReturnConsumablesByBarcode";
 
-    private final Context context;
     private final OkHttpClient http;
     private final NetworkConfig netCfg;
 
     public StockApiClient(Context ctx) {
-        this.context = ctx.getApplicationContext();
+        Context context = ctx.getApplicationContext();
         this.netCfg = NetworkConfig.getInstance(context);
         // 业务接口需要携带鉴权头
         this.http = HttpClientProvider.getInstance(context).get(true);
@@ -40,105 +38,36 @@ public class StockApiClient {
 
     public StockResult queryByBarcode(String rfid) throws IOException, JSONException {
         // 规范化RFID（某些设备多两个0）
-        rfid = normalizeRfid(rfid);
+        rfid = EpcFormatter.normalizeOnReceive(rfid);
         // 单条调用：内部按批量接口发送 dataList=[rfid]
         BatchResult br = queryByBarcodes(new String[]{rfid});
-        StockResult.Action action;
-        if (br.taken.contains(rfid)) action = StockResult.Action.TAKE;
-        else if (br.inStock.contains(rfid)) action = StockResult.Action.RETURN;
-        else action = StockResult.Action.UNKNOWN;
-        return new StockResult(rfid, action, br.rawJson);
+        return new StockResult(rfid, br.action(), br.rawJson);
     }
 
     public BatchResult queryByBarcodes(String[] barcodes) throws IOException, JSONException {
         String url = netCfg.getFullApiUrl(API);
         JSONObject bodyObj = new JSONObject();
-        JSONArray arr = new JSONArray();
+        Set<String> requested = new HashSet<>();
         if (barcodes != null) {
-            for (String bc : barcodes) {
-                if (bc != null && !bc.isEmpty()) arr.put(normalizeRfid(bc));
+            for (String barcode : barcodes) {
+                if (barcode != null && !barcode.isEmpty()) requested.add(EpcFormatter.normalizeOnReceive(barcode));
             }
         }
-        bodyObj.put("dataList", arr);
+        bodyObj.put("dataList", new JSONArray(requested));
         RequestBody body = RequestBody.create(bodyObj.toString(), JSON);
 
         Request.Builder rb = new Request.Builder().url(url).post(body)
                 .addHeader("Content-Type", "application/json");
-        // 可选：附加认证头
-        SessionManager sm = SessionManager.getInstance();
-        try {
-            String token = sm != null && sm.getCurrentUser() != null ? sm.getCurrentUser().getToken() : null;
-            if (token != null && !token.isEmpty()) {
-                rb.addHeader("Authorization", "Bearer " + token);
+        try (Response response = http.newCall(rb.build()).execute()) {
+            if (!response.isSuccessful()) {
+                throw new IOException(ErrorMapper.mapHttp(response.code(), response.message()));
             }
-        } catch (Throwable ignore) {}
-
-        Response resp = http.newCall(rb.build()).execute();
-        if (!resp.isSuccessful()) {
-            throw new IOException(ErrorMapper.mapHttp(resp.code(), resp.message()));
+            if (response.body() == null) throw new IOException("库存接口响应为空");
+            return parseBatch(response.body().string(), requested);
         }
-        String respStr = resp.body() != null ? resp.body().string() : "";
-        AppLog.d(TAG, "resp=" + respStr);
-
-        return parseBatch(respStr);
     }
 
-    private String normalizeRfid(String r) {
-        if (r == null) return null;
-        // 设备读取20位数字且尾部多两个0的情况，去掉尾部两个0
-        if (r.length() == 20 && r.endsWith("00") && r.matches("\\d{20}")) {
-            return r.substring(0, 18);
-        }
-        return r;
-    }
 
-    private StockResult.Action parseAction(String json, String rfid) throws JSONException {
-        if (json == null || json.isEmpty()) return StockResult.Action.UNKNOWN;
-        JSONObject root = new JSONObject(json);
-
-        // 兼容 data 包裹层
-        JSONObject data = root.optJSONObject("data");
-        if (data != null) {
-            StockResult.Action a = parseLists(data, rfid);
-            if (a != null) return a;
-
-            // 兼容 type 字段
-            String type = data.optString("type", null);
-            if ("consume".equalsIgnoreCase(type) || "take".equalsIgnoreCase(type)) return StockResult.Action.TAKE;
-            if ("return".equalsIgnoreCase(type)) return StockResult.Action.RETURN;
-        }
-
-        StockResult.Action a = parseLists(root, rfid);
-        return a != null ? a : StockResult.Action.UNKNOWN;
-    }
-
-    private StockResult.Action parseLists(JSONObject obj, String rfid) {
-        JSONArray take = obj.optJSONArray("takeList");
-        if (take == null) take = obj.optJSONArray("takelist");
-        JSONArray ret = obj.optJSONArray("returnList");
-        if (ret == null) ret = obj.optJSONArray("returnlist");
-
-        boolean inTake = containsRfid(take, rfid);
-        boolean inReturn = containsRfid(ret, rfid);
-
-        // takelist 优先
-        if (inTake) return StockResult.Action.TAKE;
-        if (inReturn) return StockResult.Action.RETURN;
-
-        // 若列表非空但没有匹配项，返回 UNKNOWN
-        return null;
-    }
-
-    private boolean containsRfid(JSONArray arr, String rfid) {
-        if (arr == null || rfid == null) return false;
-        for (int i = 0; i < arr.length(); i++) {
-            JSONObject it = arr.optJSONObject(i);
-            if (it == null) continue;
-            String v = it.optString("rfid", null);
-            if (rfid.equalsIgnoreCase(v)) return true;
-        }
-        return false;
-    }
     public static class BatchResult {
         public final java.util.HashSet<String> taken = new java.util.HashSet<>();       // 已取用（takenList）
         public final java.util.HashSet<String> inStock = new java.util.HashSet<>();     // 在库/未取用（inStockList）
@@ -147,53 +76,46 @@ public class StockApiClient {
         public final java.util.HashSet<String> usedReturn = new java.util.HashSet<>();  // 消耗退回（usedReturnList）
         public final String rawJson;
         public BatchResult(String rawJson) { this.rawJson = rawJson; }
+        public StockResult.Action action() {
+            if (!inStock.isEmpty()) return StockResult.Action.TAKE;
+            if (!taken.isEmpty() && notInStock.isEmpty() && consumed.isEmpty() && usedReturn.isEmpty())
+                return StockResult.Action.RETURN;
+            return StockResult.Action.UNKNOWN;
+        }
         public boolean takenContains(String bc) { return taken.contains(bc); }
         public boolean inStockContains(String bc) { return inStock.contains(bc); }
     }
 
-    private BatchResult parseBatch(String json) throws JSONException {
-        BatchResult br = new BatchResult(json);
-        if (json == null || json.isEmpty()) return br;
+    static BatchResult parseBatch(String json, Set<String> requested) throws JSONException, IOException {
         JSONObject root = new JSONObject(json);
-        JSONObject data = root.optJSONObject("data");
-        if (data != null) {
-            fillSetsFromLists(data, br);
-        } else {
-            fillSetsFromLists(root, br);
+        if (root.getInt("status") != 200) {
+            throw new IOException(root.optString("message", "库存查询失败"));
         }
-        return br;
-    }
-
-    private void fillSetsFromLists(JSONObject obj, BatchResult br) {
-        // 新版后端字段名
-        JSONArray taken = obj.optJSONArray("takenList");
-        JSONArray inStock = obj.optJSONArray("inStockList");
-        JSONArray notIn = obj.optJSONArray("notInStockList");
-        JSONArray consumed = obj.optJSONArray("consumedList");
-        JSONArray usedRet = obj.optJSONArray("usedReturnList");
-
-        putBarcodes(taken, br.taken);
-        putBarcodes(inStock, br.inStock);
-        putPlainArray(notIn, br.notInStock);
-        putBarcodes(consumed, br.consumed);
-        putBarcodes(usedRet, br.usedReturn);
-    }
-
-    private void putBarcodes(JSONArray arr, java.util.HashSet<String> out) {
-        if (arr == null) return;
-        for (int i = 0; i < arr.length(); i++) {
-            JSONObject it = arr.optJSONObject(i);
-            if (it == null) continue;
-            // 根据 Apifox 定义：列表元素为对象，字段名为 rfid
-            String v = it.optString("rfid", null);
-            if (v != null && !v.isEmpty()) out.add(v);
+        JSONObject data = root.getJSONObject("data");
+        BatchResult batch = new BatchResult(json);
+        readGroup(data.getJSONArray("takenList"), batch.taken, false);
+        readGroup(data.getJSONArray("inStockList"), batch.inStock, false);
+        readGroup(data.getJSONArray("notInStockList"), batch.notInStock, true);
+        readGroup(data.getJSONArray("consumedList"), batch.consumed, false);
+        readGroup(data.getJSONArray("usedReturnList"), batch.usedReturn, false);
+        Set<String> classified = new HashSet<>();
+        for (Set<String> group : java.util.Arrays.asList(batch.taken, batch.inStock, batch.notInStock,
+                batch.consumed, batch.usedReturn)) {
+            for (String rfid : group) {
+                if (!classified.add(rfid)) throw new JSONException("同一标签有多个库存状态");
+            }
         }
+        if (!classified.equals(requested)) throw new JSONException("库存响应与本批扫描标签不一致");
+        return batch;
     }
-    private void putPlainArray(JSONArray arr, java.util.HashSet<String> out) {
-        if (arr == null) return;
-        for (int i = 0; i < arr.length(); i++) {
-            String v = arr.optString(i, null);
-            if (v != null && !v.isEmpty()) out.add(v);
+
+    private static void readGroup(JSONArray items, Set<String> group, boolean plain) throws JSONException {
+        for (int i = 0; i < items.length(); i++) {
+            Object value = plain ? items.get(i) : items.getJSONObject(i).get("rfid");
+            if (!(value instanceof String) || ((String) value).isEmpty()) {
+                throw new JSONException("库存响应缺少标签编号");
+            }
+            group.add((String) value);
         }
     }
 }

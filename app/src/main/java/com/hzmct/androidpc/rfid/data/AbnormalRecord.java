@@ -1,7 +1,7 @@
 package com.hzmct.androidpc.rfid.data;
 
 public class AbnormalRecord {
-    public enum ErrorType { NETWORK_TIMEOUT, TAKELIST_EVENT }
+    public enum ErrorType { NETWORK_TIMEOUT, TAKELIST_EVENT, QUERY_FAILED }
     public enum ActionGuess { TAKE, RETURN, UNKNOWN }
 
     public String id;

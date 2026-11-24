@@ -14,7 +14,6 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.hzmct.androidpc.R;
 import com.hzmct.androidpc.common.AndroidPCApplication;
-import com.hzmct.androidpc.common.ServiceStarter;
 import com.hzmct.androidpc.common.manager.SessionManager;
 import com.hzmct.androidpc.main.MainActivity;
 
@@ -42,6 +41,9 @@ public class SplashLoginActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_splash_login);
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { /* 等待启动检查完成。 */ }
+        });
 
         initViews();
         initData();
@@ -57,7 +59,7 @@ public class SplashLoginActivity extends AppCompatActivity {
         tvVersion = findViewById(R.id.tv_version);
         
         // 设置版本信息
-        String versionText = getString(R.string.version_info, 
+        String versionText = getString(R.string.splash_version,
             AndroidPCApplication.getInstance().getVersionName());
         tvVersion.setText(versionText);
     }
@@ -83,8 +85,6 @@ public class SplashLoginActivity extends AppCompatActivity {
                 // 先请求关键运行时权限（通知/蓝牙），再尝试启动前台服务
                 try { com.hzmct.androidpc.common.util.PermissionUtils.requestNotificationPermission(SplashLoginActivity.this); } catch (Throwable ignore) {}
                 // 本应用不使用蓝牙，不请求蓝牙运行时权限
-                // Android 12+：在首个可见界面触发核心前台服务启动
-                try { ServiceStarter.startCoreServices(SplashLoginActivity.this); } catch (Throwable ignore) {}
                 checkLoginStatus();
             }
         }, 500);
@@ -148,9 +148,5 @@ public class SplashLoginActivity extends AppCompatActivity {
         handler.removeCallbacksAndMessages(null);
     }
     
-    @Override
-    public void onBackPressed() {
-        // 启动页面不允许返回
-        // super.onBackPressed();
-    }
+
 }

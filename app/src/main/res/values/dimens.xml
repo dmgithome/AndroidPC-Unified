@@ -102,4 +102,9 @@
     <dimen name="uiv2_dialog_list_height_300">300dp</dimen>
     <dimen name="uiv2_spinner_short_80">80dp</dimen>
     <dimen name="uiv2_nav_header_height_176">176dp</dimen>
+    <dimen name="grid_item_width">160dp</dimen>
+    <dimen name="grid_item_height">120dp</dimen>
+    <dimen name="grid_spacing">8dp</dimen>
+    <dimen name="list_item_height">56dp</dimen>
+    <dimen name="list_item_padding">16dp</dimen>
 </resources>

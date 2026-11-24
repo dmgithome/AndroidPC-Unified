@@ -72,37 +72,16 @@ public class AndroidPCApplication extends Application {
 
         // 网关模拟模块已移除
         
+        // 进程刚启动时，按本次读写器状态重新计算离线提醒。
+        com.hzmct.androidpc.smartlock.util.OnlineEventLogger.get(this).refreshAlert();
+
         // 初始化全局MQTT并自动连接（CleanSession=TRUE）
         initializeMqttAutoConnect();
 
-        // Android 12+ 禁止后台直接启动前台服务；改为在首个可见界面再启动。
-        // 为兼容旧设备，API<31 仍在此启动；否则仅记录日志，实际由 Activity 触发。
-        if (android.os.Build.VERSION.SDK_INT < 31) {
-            try {
-                android.content.Intent gw = new android.content.Intent(this, com.hzmct.androidpc.smartlock.service.SmartLockGatewayService.class);
-                if (android.os.Build.VERSION.SDK_INT >= 26) {
-                    startForegroundService(gw);
-                } else {
-                    startService(gw);
-                }
-            } catch (Throwable t) {
-                AppLog.w(TAG, "Start SmartLockGatewayService failed", t);
-            }
+        ServiceStarter services = new ServiceStarter();
+        registerActivityLifecycleCallbacks(services);
+        if (android.os.Build.VERSION.SDK_INT < 31) services.startCoreServices(this);
 
-            try {
-                android.content.Intent rf = new android.content.Intent(this, com.hzmct.androidpc.rfid.service.RfidMonitorService.class);
-                if (android.os.Build.VERSION.SDK_INT >= 26) {
-                    startForegroundService(rf);
-                } else {
-                    startService(rf);
-                }
-            } catch (Throwable t) {
-                AppLog.w(TAG, "Start RfidMonitorService failed", t);
-            }
-        } else {
-            AppLog.i(TAG, "Skip starting FGS in Application on API>=31; will start from first visible Activity.");
-        }
-        
         AppLog.i(TAG, "AndroidPC Application initialized");
     }
     
@@ -190,7 +169,8 @@ public class AndroidPCApplication extends Application {
      */
     public synchronized SimpleMqttClientManager getMqttClientManager() {
         if (mqttClientManager == null) {
-            mqttClientManager = new SimpleMqttClientManager(null);
+            mqttClientManager = new SimpleMqttClientManager(null,
+                    com.hzmct.androidpc.smartlock.util.OnlineEventLogger.get(this));
         }
         return mqttClientManager;
     }

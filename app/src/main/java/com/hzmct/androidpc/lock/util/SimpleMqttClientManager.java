@@ -30,6 +30,7 @@ import com.hzmct.androidpc.common.util.SecurePrefs;
  * 用于连接外部MQTT Broker并管理客户端连接
  */
 public class SimpleMqttClientManager {
+    private final com.hzmct.androidpc.smartlock.util.OnlineEventLogger connectionEvents;
     
     private static final String TAG = "MqttClientManager";
     private static final int DEFAULT_KEEP_ALIVE_INTERVAL = 30;
@@ -45,19 +46,17 @@ public class SimpleMqttClientManager {
     private int reconnectDelay;
     
     private String clientId;
-    private MqttClient mqttClient;
+    private volatile MqttClient mqttClient;
     private MqttCallback mqttCallback;
-    // 确保同一时间只有一个MQTT客户端实例与一次连接过程
-    private final Object clientLock = new Object();
-    private final java.util.concurrent.atomic.AtomicBoolean connecting = new java.util.concurrent.atomic.AtomicBoolean(false);
+    // 连接尝试、关闭和重试在同一线程执行。手动断开使旧尝试失效。
+    private volatile long generation;
+    private boolean connectionRequested;
     // 额外监听器：支持多个模块并发监听（例如智能锁具模块与UI）
     private final java.util.concurrent.CopyOnWriteArrayList<MqttCallback> extraListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
-    private boolean isConnected = false;
-    private ScheduledExecutorService scheduler;
+    private volatile boolean isConnected;
+    private final ScheduledExecutorService scheduler;
     // 允许调用方覆写cleanSession（仅用于控制页，不影响默认配置）
     private Boolean cleanSessionOverride = null;
-    // 记录最近一次连接时使用的 cleanSession 值，用于自动重连后的行为（如重订阅、状态更新）
-    private volatile boolean lastCleanSessionUsed = false;
     
     // 订阅主题与QoS映射，持久存储用于自动重订阅
     private final Map<String, Integer> subscriptions = new LinkedHashMap<>();
@@ -72,6 +71,12 @@ public class SimpleMqttClientManager {
     }
     
     public SimpleMqttClientManager(MqttCallback callback) {
+        this(callback, null);
+    }
+
+    public SimpleMqttClientManager(MqttCallback callback,
+            com.hzmct.androidpc.smartlock.util.OnlineEventLogger connectionEvents) {
+        this.connectionEvents = connectionEvents;
         this.mqttCallback = callback;
         this.scheduler = Executors.newScheduledThreadPool(1);
         this.clientId = generateValidClientId();
@@ -234,8 +239,8 @@ public class SimpleMqttClientManager {
     /**
      * 连接到MQTT Broker (异步执行)
      */
-    public void connectToBroker() {
-        if (isConnected) {
+    public synchronized void connectToBroker() {
+        if (connectionRequested) {
             Log.w(TAG, "Client is already connected");
             return;
         }
@@ -251,186 +256,154 @@ public class SimpleMqttClientManager {
             return;
         }
         
-        // 在串行调度线程中执行连接，避免并发创建多个客户端
-        if (scheduler == null || scheduler.isShutdown()) {
-            scheduler = Executors.newScheduledThreadPool(1);
-        }
-        scheduler.execute(() -> {
-            try {
-                connecting.set(true);
-                // 保证替换连接前先关闭旧客户端，避免遗留自动重连线程造成双连接/抢占
-                closeExistingClient("pre-connect");
-
-                Log.i(TAG, "Connecting to MQTT Broker: " + brokerUrl);
-                Log.i(TAG, "Using Client ID: " + clientId);
-                if (useAuth) {
-                    Log.i(TAG, "Using authentication: " + username);
-                }
-                
-                MqttClient newClient = new MqttClient(brokerUrl, clientId, new MemoryPersistence());
-                
-                newClient.setCallback(new org.eclipse.paho.client.mqttv3.MqttCallbackExtended() {
-                    @Override
-                    public void connectComplete(boolean reconnect, String serverURI) {
-                        try {
-                            Log.i(TAG, "MQTT connection complete (reconnect=" + reconnect + ") to " + serverURI);
-                            if (reconnect) {
-                                // 自动重连成功：恢复本地状态并通知上层
-                                isConnected = true;
-                                // 恢复持久化订阅并重订阅，确保UI期望一致
-                                try { restoreSubscriptions(); } catch (Throwable ignore) {}
-                                try { resubscribeTopics(); } catch (Throwable t) { Log.w(TAG, "Auto-resubscribe after reconnect failed", t); }
-
-                                try { if (mqttCallback != null) mqttCallback.onConnected(); } catch (Throwable t) { Log.w(TAG, "Primary onConnected (reconnect) error", t); }
-                                for (MqttCallback cb : extraListeners) {
-                                    if (cb == mqttCallback) continue;
-                                    try { cb.onConnected(); } catch (Throwable t) { Log.w(TAG, "Listener onConnected (reconnect) error", t); }
-                                }
-                            }
-                            // 统一记录 MQTT 上线事件
-                            try { com.hzmct.androidpc.smartlock.util.OnlineEventLogger.get(com.hzmct.androidpc.common.AndroidPCApplication.getContext()).logMqtt(true, reconnect ? "reconnect" : "connect"); } catch (Throwable ignore) {}
-                        } catch (Exception e) {
-                            Log.e(TAG, "Error in connectComplete callback", e);
-                        }
-                    }
-                    
-                    @Override
-                    public void connectionLost(Throwable cause) {
-                        try {
-                            Log.e(TAG, "MQTT connection lost", cause);
-                            isConnected = false;
-                            if (mqttCallback != null) {
-                                try { mqttCallback.onDisconnected(); } catch (Throwable t) { Log.w(TAG, "Primary onDisconnected error", t); }
-                            }
-                            for (MqttCallback cb : extraListeners) {
-                                if (cb == mqttCallback) continue;
-                                try { cb.onDisconnected(); } catch (Throwable t) { Log.w(TAG, "Listener onDisconnected error", t); }
-                            }
-                            // 自动重连已开启，此处无需手动调度；保留订阅表用于重连后恢复
-                            try { com.hzmct.androidpc.smartlock.util.OnlineEventLogger.get(com.hzmct.androidpc.common.AndroidPCApplication.getContext()).logMqtt(false, "connectionLost"); } catch (Throwable ignore) {}
-                        } catch (Exception e) {
-                            Log.e(TAG, "Error in connectionLost callback", e);
-                        }
-                    }
-                    
-                    @Override
-                    public void messageArrived(String topic, MqttMessage message) throws Exception {
-                        try {
-                            String payload = new String(message.getPayload());
-                            Log.d(TAG, "Message arrived - Topic: " + topic + ", Message: " + payload);
-
-                            // 写入主题消息存储（最近20条内存队列）
-                            try {
-                                TopicMessageStore.getInstance().appendReceived(topic, payload, message.getQos());
-                            } catch (Throwable t) {
-                                Log.w(TAG, "Append to TopicMessageStore failed", t);
-                            }
-
-                            // 分发给主回调与所有监听器
-                            boolean dispatched = false;
-                            if (mqttCallback != null) {
-                                try { mqttCallback.onMessageReceived(topic, payload); } catch (Throwable t) { Log.w(TAG, "Primary onMessageReceived error", t); }
-                                dispatched = true;
-                            }
-                            for (MqttCallback cb : extraListeners) {
-                                if (cb == mqttCallback) continue;
-                                try { cb.onMessageReceived(topic, payload); } catch (Throwable t) { Log.w(TAG, "Listener onMessageReceived error", t); }
-                                dispatched = true;
-                            }
-                            if (!dispatched) {
-                                Log.w(TAG, "No MQTT callbacks registered; message ignored");
-                            }
-                        } catch (Exception e) {
-                            Log.e(TAG, "Error processing message arrived callback", e);
-                            // 不抛出异常，防止MQTT客户端崩溃
-                        }
-                    }
-                    
-                    @Override
-                    public void deliveryComplete(IMqttDeliveryToken token) {
-                        try {
-                            Log.d(TAG, "Message delivery complete");
-                        } catch (Exception e) {
-                            Log.e(TAG, "Error in deliveryComplete callback", e);
-                        }
-                    }
-                });
-                
-                MqttConnectOptions connectOptions = new MqttConnectOptions();
-                // 允许由上层覆写清理会话
-                boolean clean = (cleanSessionOverride != null) ? cleanSessionOverride : false;
-                connectOptions.setCleanSession(clean);
-                lastCleanSessionUsed = clean;
-                connectOptions.setKeepAliveInterval(keepAliveInterval);
-                connectOptions.setConnectionTimeout(connectionTimeout);
-                // 启用自动重连
-                connectOptions.setAutomaticReconnect(true);
-                
-                if (useAuth) {
-                    connectOptions.setUserName(username);
-                    connectOptions.setPassword(password.toCharArray());
-                }
-                
-                Log.i(TAG, "Attempting to connect with Client ID: " + clientId);
-                newClient.connect(connectOptions);
-                // 连接成功后再原子替换为活动客户端
-                synchronized (clientLock) {
-                    // 二次保险：关闭可能仍存活的旧实例
-                    if (mqttClient != null && mqttClient != newClient) {
-                        try { mqttClient.disconnect(); } catch (Throwable ignore) {}
-                        try { mqttClient.close(); } catch (Throwable ignore) {}
-                    }
-                    mqttClient = newClient;
-                    isConnected = true;
-                }
-                
-                // 初次连接成功：先恢复持久化的订阅表，再统一重订阅（与 clean session 无关）
-                try { restoreSubscriptions(); } catch (Throwable ignore) {}
-                resubscribeTopics();
-                
-                Log.i(TAG, "MQTT connection established successfully");
-                try { if (mqttCallback != null) mqttCallback.onConnected(); } catch (Throwable t) { Log.w(TAG, "Primary onConnected error", t); }
-                for (MqttCallback cb : extraListeners) {
-                    if (cb == mqttCallback) continue;
-                    try { cb.onConnected(); } catch (Throwable t) { Log.w(TAG, "Listener onConnected error", t); }
-                }
-                
-            } catch (MqttException e) {
-                Log.e(TAG, "MQTT connection failed", e);
-                String errorMsg = "Connection failed: " + e.getMessage();
-                
-                switch (e.getReasonCode()) {
-                    case MqttException.REASON_CODE_INVALID_CLIENT_ID:
-                        errorMsg = "Invalid Client ID: " + clientId + ". " + e.getMessage();
-                        break;
-                    case MqttException.REASON_CODE_UNEXPECTED_ERROR:
-                        errorMsg = "Unexpected error during connection. " + e.getMessage();
-                        break;
-                    case MqttException.REASON_CODE_CONNECTION_LOST:
-                        errorMsg = "Connection lost during handshake. " + e.getMessage();
-                        break;
-                    case MqttException.REASON_CODE_SERVER_CONNECT_ERROR:
-                        errorMsg = "Server connect error: " + e.getMessage();
-                        break;
-                    case MqttException.REASON_CODE_BROKER_UNAVAILABLE:
-                        errorMsg = "Broker unavailable: " + e.getMessage();
-                        break;
-                    default:
-                        errorMsg = "MQTT connection failed (code: " + e.getReasonCode() + "). " + e.getMessage();
-                        break;
-                }
-                
-                try { if (mqttCallback != null) mqttCallback.onError(errorMsg); } catch (Throwable ignore) {}
-                for (MqttCallback cb : extraListeners) {
-                    if (cb == mqttCallback) continue;
-                    try { cb.onError(errorMsg); } catch (Throwable ignore) {}
-                }
-            } finally {
-                connecting.set(false);
-            }
-        });
+        connectionRequested = true;
+        long attempt = ++generation;
+        scheduler.execute(() -> connectAttempt(attempt));
     }
-    
+
+    private void connectAttempt(long attempt) {
+        if (generation != attempt) return;
+        MqttClient candidate = null;
+        try {
+            Log.i(TAG, "Connecting to MQTT Broker: " + brokerUrl);
+            Log.i(TAG, "Using Client ID: " + clientId);
+            if (useAuth) {
+                Log.i(TAG, "Using authentication: " + username);
+            }
+
+            candidate = new MqttClient(brokerUrl, clientId, new MemoryPersistence());
+            final MqttClient newClient = candidate;
+
+            newClient.setCallback(new org.eclipse.paho.client.mqttv3.MqttCallback() {
+                @Override public void connectionLost(Throwable cause) {
+                    scheduler.execute(() -> {
+                        if (generation != attempt || mqttClient != newClient) return;
+                        closeClient(newClient);
+                        mqttClient = null;
+                        reportDisconnected();
+                        scheduleReconnect(attempt);
+                    });
+                }
+
+                @Override
+                public void messageArrived(String topic, MqttMessage message) throws Exception {
+                    try {
+                        String payload = new String(message.getPayload());
+                        Log.d(TAG, "Message arrived - Topic: " + topic + ", Message: " + payload);
+
+                        // 写入主题消息存储（最近20条内存队列）
+                        try {
+                            TopicMessageStore.getInstance().appendReceived(topic, payload, message.getQos());
+                        } catch (Throwable t) {
+                            Log.w(TAG, "Append to TopicMessageStore failed", t);
+                        }
+
+                        // 分发给主回调与所有监听器
+                        boolean dispatched = false;
+                        if (mqttCallback != null) {
+                            try { mqttCallback.onMessageReceived(topic, payload); } catch (Throwable t) { Log.w(TAG, "Primary onMessageReceived error", t); }
+                            dispatched = true;
+                        }
+                        for (MqttCallback cb : extraListeners) {
+                            if (cb == mqttCallback) continue;
+                            try { cb.onMessageReceived(topic, payload); } catch (Throwable t) { Log.w(TAG, "Listener onMessageReceived error", t); }
+                            dispatched = true;
+                        }
+                        if (!dispatched) {
+                            Log.w(TAG, "No MQTT callbacks registered; message ignored");
+                        }
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error processing message arrived callback", e);
+                        // 不抛出异常，防止MQTT客户端崩溃
+                    }
+                }
+                
+                @Override
+                public void deliveryComplete(IMqttDeliveryToken token) {
+                    try {
+                        Log.d(TAG, "Message delivery complete");
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error in deliveryComplete callback", e);
+                    }
+                }
+            });
+
+            MqttConnectOptions connectOptions = new MqttConnectOptions();
+            // 允许由上层覆写清理会话
+            boolean clean = (cleanSessionOverride != null) ? cleanSessionOverride : false;
+            connectOptions.setCleanSession(clean);
+            connectOptions.setKeepAliveInterval(keepAliveInterval);
+            connectOptions.setConnectionTimeout(connectionTimeout);
+            connectOptions.setAutomaticReconnect(false);
+
+            if (useAuth) {
+                connectOptions.setUserName(username);
+                connectOptions.setPassword(password.toCharArray());
+            }
+
+            Log.i(TAG, "Attempting to connect with Client ID: " + clientId);
+            newClient.connect(connectOptions);
+            if (generation != attempt || !newClient.isConnected()) {
+                closeClient(newClient);
+                if (generation == attempt) scheduleReconnect(attempt);
+                return;
+            }
+            mqttClient = newClient;
+            isConnected = true;
+            if (connectionEvents != null) connectionEvents.logMqtt(true, "connect");
+            // 初次连接成功：先恢复持久化的订阅表，再统一重订阅（与 clean session 无关）
+            try { restoreSubscriptions(); } catch (Throwable ignore) {}
+            resubscribeTopics();
+
+            Log.i(TAG, "MQTT connection established successfully");
+            try { if (mqttCallback != null) mqttCallback.onConnected(); } catch (Throwable t) { Log.w(TAG, "Primary onConnected error", t); }
+            for (MqttCallback cb : extraListeners) {
+                if (cb == mqttCallback) continue;
+                try { cb.onConnected(); } catch (Throwable t) { Log.w(TAG, "Listener onConnected error", t); }
+            }
+
+        } catch (MqttException e) {
+            Log.e(TAG, "MQTT connection failed", e);
+            if (generation == attempt) {
+                if (connectionEvents != null) connectionEvents.logMqtt(false, "connectFailed");
+            }
+            String errorMsg = "Connection failed: " + e.getMessage();
+
+            switch (e.getReasonCode()) {
+                case MqttException.REASON_CODE_INVALID_CLIENT_ID:
+                    errorMsg = "Invalid Client ID: " + clientId + ". " + e.getMessage();
+                    break;
+                case MqttException.REASON_CODE_UNEXPECTED_ERROR:
+                    errorMsg = "Unexpected error during connection. " + e.getMessage();
+                    break;
+                case MqttException.REASON_CODE_CONNECTION_LOST:
+                    errorMsg = "Connection lost during handshake. " + e.getMessage();
+                    break;
+                case MqttException.REASON_CODE_SERVER_CONNECT_ERROR:
+                    errorMsg = "Server connect error: " + e.getMessage();
+                    break;
+                case MqttException.REASON_CODE_BROKER_UNAVAILABLE:
+                    errorMsg = "Broker unavailable: " + e.getMessage();
+                    break;
+                default:
+                    errorMsg = "MQTT connection failed (code: " + e.getReasonCode() + "). " + e.getMessage();
+                    break;
+            }
+
+            try { if (mqttCallback != null) mqttCallback.onError(errorMsg); } catch (Throwable ignore) {}
+            for (MqttCallback cb : extraListeners) {
+                if (cb == mqttCallback) continue;
+                try { cb.onError(errorMsg); } catch (Throwable ignore) {}
+            }
+            closeClient(candidate);
+            scheduleReconnect(attempt);
+        } catch (RuntimeException e) {
+            closeClient(candidate);
+            Log.e(TAG, "连接配置或初始化失败", e);
+            scheduleReconnect(attempt);
+        }
+    }
+
     /**
      * 订阅主题
      */
@@ -592,14 +565,20 @@ public class SimpleMqttClientManager {
     /**
      * 断开连接
      */
-    public void disconnect() {
-        // 不关闭调度器，允许后续再次连接
-        // 无论连接状态如何，都尝试关闭当前客户端，防止残留自动重连
-        closeExistingClient("manual-disconnect");
-
-        // 更新本地连接标记
+    public synchronized void disconnect() {
+        connectionRequested = false;
+        generation++;
         isConnected = false;
+        scheduler.execute(() -> {
+            closeClient(mqttClient);
+            mqttClient = null;
+            reportDisconnected();
+        });
+    }
 
+    private void reportDisconnected() {
+        isConnected = false;
+        if (connectionEvents != null) connectionEvents.logMqtt(false, "disconnect");
         // 主动通知上层与所有监听器：已断开（手动断开不会触发 connectionLost 回调）
         try { if (mqttCallback != null) mqttCallback.onDisconnected(); } catch (Throwable t) { Log.w(TAG, "Primary onDisconnected error", t); }
         for (MqttCallback cb : extraListeners) {
@@ -612,39 +591,24 @@ public class SimpleMqttClientManager {
     /**
      * 安排重连
      */
-    private void scheduleReconnect() {
-        if (scheduler != null && !scheduler.isShutdown()) {
-            scheduler.schedule(() -> {
-                Log.i(TAG, "Attempting to reconnect...");
-                connectToBroker();
-            }, reconnectDelay, TimeUnit.SECONDS);
+    private void scheduleReconnect(long attempt) {
+        if (generation == attempt) {
+            scheduler.schedule(() -> connectAttempt(attempt), reconnectDelay, TimeUnit.SECONDS);
         }
     }
-    
-    /**
-     * 检查连接状态
-     */
+
     public boolean isConnected() {
         return isConnected;
     }
 
-    /**
-     * 关闭并清理现有MQTT客户端，防止遗留的自动重连导致双连接/抢占。
-     */
-    private void closeExistingClient(String reason) {
-        synchronized (clientLock) {
-            if (mqttClient != null) {
-                try {
-                    Log.i(TAG, "Closing previous MQTT client (reason=" + reason + ")");
-                    try { mqttClient.disconnect(); } catch (Throwable ignore) {}
-                    try { mqttClient.close(); } catch (Throwable ignore) {}
-                } finally {
-                    mqttClient = null;
-                }
-            }
-        }
+    private void closeClient(MqttClient client) {
+        if (client == null) return;
+        try { if (client.isConnected()) client.disconnect(); }
+        catch (MqttException e) { Log.w(TAG, "关闭连接失败", e); }
+        try { client.close(); }
+        catch (MqttException e) { Log.w(TAG, "释放连接失败", e); }
     }
-    
+
     /**
      * 连接配置类
      */

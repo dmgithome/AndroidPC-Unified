@@ -171,7 +171,7 @@
                         android:layout_alignParentTop="true"
                         android:layout_margin="@dimen/uiv2_spacing_8"
                         android:src="@drawable/ic_status_dot"
-                        android:tint="@android:color/darker_gray"
+                        app:tint="@android:color/darker_gray"
                         android:contentDescription="@string/desc_status_icon" />
                 </RelativeLayout>
 
@@ -222,7 +222,7 @@
                         android:layout_alignParentTop="true"
                         android:layout_margin="@dimen/uiv2_spacing_8"
                         android:src="@drawable/ic_status_dot"
-                        android:tint="@android:color/darker_gray"
+                        app:tint="@android:color/darker_gray"
                         android:contentDescription="@string/desc_status_icon" />
                 </RelativeLayout>
 
@@ -240,7 +240,7 @@
             <androidx.cardview.widget.CardView
                 android:id="@+id/card_rfid_access"
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/card_height_medium"
+                android:layout_height="wrap_content"
                 app:cardCornerRadius="@dimen/uiv2_corner_12"
                 app:cardElevation="@dimen/uiv2_card_elevation_2"
                 android:foreground="?android:attr/selectableItemBackground"
@@ -248,10 +248,11 @@
 
                 <RelativeLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent">
+                    android:layout_height="wrap_content">
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="@dimen/card_height_medium"
                         android:orientation="vertical"
                         android:gravity="center"
                         android:padding="@dimen/uiv2_spacing_16">
@@ -277,7 +278,6 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="@dimen/uiv2_spacing_8"
-                            android:text="@string/rfid_status_placeholder"
                             android:textColor="@color/text_secondary"
                             android:textSize="@dimen/uiv2_body_14" />
                     </LinearLayout>
@@ -289,7 +289,7 @@
                         android:layout_alignParentTop="true"
                         android:layout_margin="@dimen/uiv2_spacing_8"
                         android:src="@drawable/ic_status_dot"
-                        android:tint="@android:color/darker_gray"
+                        app:tint="@android:color/darker_gray"
                         android:contentDescription="@string/desc_status_icon" />
                 </RelativeLayout>
 

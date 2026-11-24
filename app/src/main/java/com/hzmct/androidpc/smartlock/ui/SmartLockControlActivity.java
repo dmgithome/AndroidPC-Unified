@@ -240,10 +240,7 @@ public class SmartLockControlActivity extends BaseActivity implements SimpleMqtt
     }
 
     private String newMsgId() {
-        long ts = System.currentTimeMillis();
-        // 生成不超过20字符的简短ID（十进制时间戳后缀）
-        String s = String.valueOf(ts);
-        return s.length() <= 20 ? s : s.substring(s.length() - 20);
+        return com.hzmct.androidpc.smartlock.bridge.SmartLockCommandQueue.newMessageId();
     }
 
     private void updateConnectionUI(boolean connected) {

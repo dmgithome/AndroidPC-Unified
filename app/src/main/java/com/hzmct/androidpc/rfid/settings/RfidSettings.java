@@ -26,6 +26,21 @@ public class RfidSettings {
     public int getDevicePort() { return sp.getInt(KEY_PORT, 8160); }
     public void setDevicePort(int port) { sp.edit().putInt(KEY_PORT, port).apply(); }
 
+    /** 当前配置的读写器地址，空串表示尚未配置有效的地址和端口。 */
+    public String getReaderAddress() {
+        String host = getDeviceIp().trim();
+        int port = getDevicePort();
+        return host.isEmpty() || port < 1 || port > 65535 ? "" : host + ":" + port;
+    }
+
+    public void registerConnectionListener(SharedPreferences.OnSharedPreferenceChangeListener listener) {
+        sp.registerOnSharedPreferenceChangeListener(listener);
+    }
+
+    public static boolean isConnectionSetting(String key) {
+        return key == null || KEY_IP.equals(key) || KEY_PORT.equals(key) || KEY_MONITOR_ENABLED.equals(key);
+    }
+
     public int getAntennaMask() { return sp.getInt(KEY_ANTENNA_MASK, 1); }
     public void setAntennaMask(int mask) { sp.edit().putInt(KEY_ANTENNA_MASK, mask).apply(); }
 

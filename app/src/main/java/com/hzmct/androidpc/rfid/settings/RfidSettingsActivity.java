@@ -61,20 +61,29 @@ public class RfidSettingsActivity extends AppCompatActivity {
             try { settings.setGpo2PulseMs(Integer.parseInt(etG2.getText().toString().trim())); } catch (Exception ignored) {}
             settings.setAutostartOnBoot(swBoot.isChecked());
             settings.setMonitorEnabled(swEnable.isChecked());
+            Intent service = new Intent(this, RfidMonitorService.class);
+            if (swEnable.isChecked()) startForegroundService(service);
+            else stopService(service);
             Toast.makeText(this, "已保存", Toast.LENGTH_SHORT).show();
         });
 
         btnStart.setOnClickListener(v -> {
+            swEnable.setChecked(true);
             settings.setMonitorEnabled(true);
             startForegroundService(new Intent(this, RfidMonitorService.class));
         });
         btnStop.setOnClickListener(v -> {
+            swEnable.setChecked(false);
             settings.setMonitorEnabled(false);
             stopService(new Intent(this, RfidMonitorService.class));
         });
 
         btnGpo1.setOnClickListener(v -> {
             // 启动服务以确保有连接
+            if (!settings.isMonitorEnabled()) {
+                Toast.makeText(this, "请先启动读卡器监控再测试输出", Toast.LENGTH_SHORT).show();
+                return;
+            }
             startForegroundService(new Intent(this, RfidMonitorService.class));
             Intent cmd = new Intent(RfidMonitorService.ACTION_GPO_PULSE);
             cmd.setPackage(getPackageName());
@@ -83,6 +92,10 @@ public class RfidSettingsActivity extends AppCompatActivity {
             sendBroadcast(cmd);
         });
         btnGpo2.setOnClickListener(v -> {
+            if (!settings.isMonitorEnabled()) {
+                Toast.makeText(this, "请先启动读卡器监控再测试输出", Toast.LENGTH_SHORT).show();
+                return;
+            }
             startForegroundService(new Intent(this, RfidMonitorService.class));
             Intent cmd = new Intent(RfidMonitorService.ACTION_GPO_PULSE);
             cmd.setPackage(getPackageName());

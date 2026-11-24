@@ -9,6 +9,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.cardview.widget.CardView;
 
 import com.hzmct.androidpc.R;
+import com.hzmct.androidpc.common.status.StatusRepository;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -62,6 +63,8 @@ public class OfflineLogActivity extends AppCompatActivity implements View.OnClic
         etAlertDelaySec = findViewById(R.id.et_alert_delay_sec);
         etRfidHeartbeatSec = findViewById(R.id.et_rfid_heartbeat_sec);
         initSettingsUI();
+        StatusRepository.get(this).status().observe(this, status ->
+                status.rfidStatus.render(tvRfidStatus, R.string.device_status_format));
         refreshSummary();
     }
 
@@ -84,7 +87,6 @@ public class OfflineLogActivity extends AppCompatActivity implements View.OnClic
         setStatus(tvGatewayStatus, sp.getBoolean("gateway_online", false));
         setStatus(tvLockStatus, sp.getBoolean("lock_online", false));
         setStatus(tvMqttStatus, sp.getBoolean("mqtt_online", false));
-        setStatus(tvRfidStatus, sp.getBoolean("rfid_online", false));
         // 离线次数从 summary.down
         tvGatewayOfflineCount.setText("离线次数：" + gw.down);
         tvLockOfflineCount.setText("离线次数：" + lk.down);
@@ -180,7 +182,7 @@ public class OfflineLogActivity extends AppCompatActivity implements View.OnClic
                 as.setOfflineAlertDelaySec(parseInt(etAlertDelaySec, 10));
                 as.setRfidHeartbeatIntervalSec(parseInt(etRfidHeartbeatSec, 60));
                 // 广播通知服务刷新间隔/策略
-                android.content.Intent i = new android.content.Intent("com.hzmct.androidpc.ALERT_SETTINGS_CHANGED");
+                android.content.Intent i = new android.content.Intent("com.hzmct.androidpc.ALERT_SETTINGS_CHANGED").setPackage(getPackageName());
                 sendBroadcast(i);
                 // 刷新一次报警器状态
                 try { com.hzmct.androidpc.smartlock.util.OnlineEventLogger.get(getApplicationContext()).refreshAlert(); } catch (Throwable ignore) {}

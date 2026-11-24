@@ -22,6 +22,7 @@ public class AbnormalViewModel extends AndroidViewModel {
 
     private final AbnormalLogRepository repository;
     private final ExecutorService executor;
+    private final Runnable onRecordsChanged = this::refreshUnreadCount;
 
     // LiveData：未读数量
     private final MutableLiveData<Integer> unreadCountLiveData = new MutableLiveData<>(0);
@@ -33,6 +34,7 @@ public class AbnormalViewModel extends AndroidViewModel {
         super(application);
         this.repository = new AbnormalLogRepository(application);
         this.executor = Executors.newSingleThreadExecutor();
+        repository.observeChanges(onRecordsChanged);
     }
 
     /**
@@ -52,7 +54,8 @@ public class AbnormalViewModel extends AndroidViewModel {
     /**
      * 在后台线程刷新未读数
      */
-    public void refreshUnreadCount() {
+    public synchronized void refreshUnreadCount() {
+        if (executor.isShutdown()) return;
         executor.execute(() -> {
             int count = repository.unreadCount();
             unreadCountLiveData.postValue(count);
@@ -75,7 +78,6 @@ public class AbnormalViewModel extends AndroidViewModel {
     public void markAllRead(Runnable onComplete) {
         executor.execute(() -> {
             repository.markAllRead();
-            refreshUnreadCount();
             if (onComplete != null) {
                 onComplete.run();
             }
@@ -88,7 +90,6 @@ public class AbnormalViewModel extends AndroidViewModel {
     public void markBatchRead(long batchId, Runnable onComplete) {
         executor.execute(() -> {
             repository.markBatchRead(batchId);
-            refreshUnreadCount();
             if (onComplete != null) {
                 onComplete.run();
             }
@@ -101,7 +102,6 @@ public class AbnormalViewModel extends AndroidViewModel {
     public void deleteBatch(long batchId, Runnable onComplete) {
         executor.execute(() -> {
             repository.deleteBatch(batchId);
-            refreshUnreadCount();
             if (onComplete != null) {
                 onComplete.run();
             }
@@ -116,7 +116,8 @@ public class AbnormalViewModel extends AndroidViewModel {
     }
 
     @Override
-    protected void onCleared() {
+    protected synchronized void onCleared() {
+        repository.stopObserving(onRecordsChanged);
         super.onCleared();
         executor.shutdown();
     }

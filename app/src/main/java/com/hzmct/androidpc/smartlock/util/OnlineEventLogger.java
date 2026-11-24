@@ -1,6 +1,9 @@
 package com.hzmct.androidpc.smartlock.util;
 
 import android.content.Context;
+import android.content.Intent;
+import com.hzmct.androidpc.rfid.service.RfidStatus;
+import com.hzmct.androidpc.rfid.settings.RfidSettings;
 import android.content.SharedPreferences;
 import android.util.Log;
 
@@ -10,6 +13,9 @@ import java.io.File;
 
 /** 统一的在线事件日志记录工具（保留最近N天）。 */
 public class OnlineEventLogger {
+    public static final String ACTION_MQTT_STATUS_CHANGED = "com.hzmct.androidpc.mqtt.STATUS_CHANGED";
+    private volatile boolean mqttOnline;
+    public static final String ACTION_RFID_STATUS_CHANGED = "com.hzmct.androidpc.rfid.STATUS_CHANGED";
     private static final String TAG = "OnlineEventLogger";
     private static final String PREFS_STATE = "OnlineStatePrefs";
 
@@ -25,6 +31,13 @@ public class OnlineEventLogger {
 
     private final Context app;
     private final AlertSettings settings;
+    private final RfidSettings rfid;
+    // 只保留本次监控收到的结果。磁盘中的 rfid_online 只用于判重历史事件。
+    private RfidStatus rfidObservation = RfidStatus.CHECKING;
+    private String observedReader = "";
+    private final SharedPreferences.OnSharedPreferenceChangeListener readerSettingsListener = (prefs, key) -> {
+        if (RfidSettings.isConnectionSetting(key)) resetRfidObservation();
+    };
     private final Object lock = new Object();
     private final SharedPreferences stateSp;
     private final HeartbeatAlertManager alert;
@@ -32,23 +45,63 @@ public class OnlineEventLogger {
     private OnlineEventLogger(Context app) {
         this.app = app;
         this.settings = new AlertSettings(app);
+        this.rfid = new RfidSettings(app);
         this.stateSp = app.getSharedPreferences(PREFS_STATE, Context.MODE_PRIVATE);
         this.alert = new HeartbeatAlertManager(app);
+        rfid.registerConnectionListener(readerSettingsListener);
     }
 
-    public void logGateway(boolean online, String cause, String gatewayId, String lockId) { write("gateway", online, cause, gatewayId, lockId); setBool("gateway_online", online); refreshAlert(); }
-    public void logLock(boolean online, String cause, String gatewayId, String lockId) { write("lock", online, cause, gatewayId, lockId); setBool("lock_online", online); refreshAlert(); }
-    public void logMqtt(boolean online, String cause) { write("mqtt", online, cause, null, null); setBool("mqtt_online", online); refreshAlert(); }
-    public void logRfid(boolean online, String cause) { write("rfid", online, cause, null, null); setBool("rfid_online", online); refreshAlert(); }
+    public void logGateway(boolean online, String cause, String gatewayId, String lockId) { write("gateway", online, cause, gatewayId, lockId); }
+    public void logLock(boolean online, String cause, String gatewayId, String lockId) { write("lock", online, cause, gatewayId, lockId); }
+    public boolean isMqttOnline() { return mqttOnline; }
+
+    public synchronized void logMqtt(boolean online, String cause) {
+        boolean changed = mqttOnline != online;
+        mqttOnline = online;
+        write("mqtt", online, cause, null, null);
+        if (changed) {
+            refreshAlert();
+            app.sendBroadcast(new Intent(ACTION_MQTT_STATUS_CHANGED).setPackage(app.getPackageName()));
+        }
+    }
+
+    public synchronized RfidStatus getRfidStatus() {
+        if (!rfid.isMonitorEnabled()) return RfidStatus.DISABLED;
+        String address = rfid.getReaderAddress();
+        if (address.isEmpty()) return RfidStatus.UNCONFIGURED;
+        return address.equals(observedReader) ? rfidObservation : RfidStatus.CHECKING;
+    }
+
+    public synchronized void resetRfidObservation() {
+        rfidObservation = RfidStatus.CHECKING;
+        observedReader = "";
+        refreshAlert();
+        notifyRfidChanged();
+    }
+
+    public synchronized void logRfid(String address, boolean online, String cause) {
+        if (!rfid.isMonitorEnabled() || address.isEmpty() || !address.equals(rfid.getReaderAddress())) return;
+        RfidStatus next = online ? RfidStatus.ONLINE : RfidStatus.OFFLINE;
+        if (getRfidStatus() == next) return;
+        observedReader = address;
+        rfidObservation = next;
+        write("rfid", online, cause, null, null);
+        // 即使与上次运行的最后一条日志相同，也要把本次的首次结果派发给界面。
+        notifyRfidChanged();
+    }
+
+    private void notifyRfidChanged() {
+        app.sendBroadcast(new Intent(ACTION_RFID_STATUS_CHANGED).setPackage(app.getPackageName()));
+    }
 
     public boolean isAnyOffline() {
         return !(stateSp.getBoolean("gateway_online", false)
                 && stateSp.getBoolean("lock_online", false)
-                && stateSp.getBoolean("mqtt_online", false)
-                && stateSp.getBoolean("rfid_online", false));
+                && mqttOnline
+                && getRfidStatus() != RfidStatus.OFFLINE);
     }
 
-    public void refreshAlert() {
+    public synchronized void refreshAlert() {
         boolean anyOff = isAnyOffline();
         long now = System.currentTimeMillis();
         int delaySec = Math.max(0, settings.getOfflineAlertDelaySec());
@@ -81,15 +134,18 @@ public class OnlineEventLogger {
         alert.updateAlertState(active);
     }
 
-    private void setBool(String k, boolean v) { stateSp.edit().putBoolean(k, v).apply(); }
 
-    private void write(String type, boolean online, String cause, String gatewayId, String lockId) {
+    private synchronized void write(String type, boolean online, String cause, String gatewayId, String lockId) {
         try {
-            // 去重：仅在状态变化时写入
-            String key = "last_" + type + "_online";
-            boolean last = stateSp.getBoolean(key, !online);
-            if (last == online) return;
-            stateSp.edit().putBoolean(key, online).apply();
+            String key = type + "_online";
+            if (stateSp.contains(key) && stateSp.getBoolean(key, false) == online) {
+                if ("rfid".equals(type)) refreshAlert();
+                return;
+            }
+            SharedPreferences.Editor change = stateSp.edit().putBoolean(key, online);
+            if (!online) change.putLong("offline_event_seq", stateSp.getLong("offline_event_seq", 0L) + 1);
+            change.apply();
+            refreshAlert();
 
             long ts = System.currentTimeMillis();
             String line = toJsonLine(ts, type, gatewayId, lockId, online, cause);
@@ -101,11 +157,6 @@ public class OnlineEventLogger {
                     fw = new java.io.FileWriter(f, true);
                     fw.write(line); fw.write("\n");
                 } finally { if (fw != null) try { fw.close(); } catch (Exception ignore) {} }
-            }
-            // 离线事件：递增事件序号，用于按事件静音
-            if (!online) {
-                long seq = stateSp.getLong("offline_event_seq", 0L) + 1L;
-                stateSp.edit().putLong("offline_event_seq", seq).apply();
             }
             cleanupOldLogs();
         } catch (Throwable t) { Log.w(TAG, "write error", t); }

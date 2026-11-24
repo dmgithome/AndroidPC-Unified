@@ -143,7 +143,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     }
 
     private void broadcastSettingsChanged() {
-        try { requireContext().sendBroadcast(new android.content.Intent("com.hzmct.androidpc.ALERT_SETTINGS_CHANGED")); } catch (Throwable ignore) {}
+        try { requireContext().sendBroadcast(new android.content.Intent("com.hzmct.androidpc.ALERT_SETTINGS_CHANGED").setPackage(requireContext().getPackageName())); } catch (Throwable ignore) {}
         try { com.hzmct.androidpc.smartlock.util.OnlineEventLogger.get(requireContext().getApplicationContext()).refreshAlert(); } catch (Throwable ignore) {}
     }
 

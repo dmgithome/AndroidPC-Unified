@@ -12,6 +12,7 @@ import androidx.fragment.app.Fragment;
 import androidx.cardview.widget.CardView;
 
 import com.hzmct.androidpc.R;
+import com.hzmct.androidpc.common.status.StatusRepository;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
 import java.io.BufferedReader;
@@ -57,6 +58,12 @@ public class OfflineLogFragment extends Fragment implements View.OnClickListener
         return root;
     }
 
+    @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
+        super.onViewCreated(view, state);
+        StatusRepository.get(requireContext()).status().observe(getViewLifecycleOwner(), status ->
+                status.rfidStatus.render(tvRfidStatus, R.string.device_status_format));
+    }
+
     @Override public void onResume() { super.onResume(); View v=getView(); if (v!=null) refreshSummary(v); }
 
     private void refreshSummary(@NonNull View root) {
@@ -73,7 +80,6 @@ public class OfflineLogFragment extends Fragment implements View.OnClickListener
         setStatus(tvGatewayStatus, sp.getBoolean("gateway_online", false));
         setStatus(tvLockStatus, sp.getBoolean("lock_online", false));
         setStatus(tvMqttStatus, sp.getBoolean("mqtt_online", false));
-        setStatus(tvRfidStatus, sp.getBoolean("rfid_online", false));
         // 离线次数从 summary.down
         tvGatewayOfflineCount.setText("离线次数：" + gw.down);
         tvLockOfflineCount.setText("离线次数：" + lk.down);
@@ -176,7 +182,7 @@ public class OfflineLogFragment extends Fragment implements View.OnClickListener
                 if (etLockGraceSec!=null) as.setLockOfflineGraceMs(parseInt(etLockGraceSec, 10) * 1000L);
                 if (etAlertDelaySec!=null) as.setOfflineAlertDelaySec(parseInt(etAlertDelaySec, 10));
                 if (etRfidHeartbeatSec!=null) as.setRfidHeartbeatIntervalSec(parseInt(etRfidHeartbeatSec, 60));
-                requireContext().sendBroadcast(new android.content.Intent("com.hzmct.androidpc.ALERT_SETTINGS_CHANGED"));
+                requireContext().sendBroadcast(new android.content.Intent("com.hzmct.androidpc.ALERT_SETTINGS_CHANGED").setPackage(requireContext().getPackageName()));
                 try { com.hzmct.androidpc.smartlock.util.OnlineEventLogger.get(requireContext().getApplicationContext()).refreshAlert(); } catch (Throwable ignore) {}
                 android.widget.Toast.makeText(requireContext(), "已保存", android.widget.Toast.LENGTH_SHORT).show();
             } catch (Throwable t) {

@@ -31,8 +31,8 @@ public class MiniRfidClient {
     private final GClient client;
     private final Handler mainHandler;
 
-    private boolean isConnected = false;
-    private boolean isReading = false;
+    private volatile boolean isConnected = false;
+    private volatile boolean isReading = false;
 
     private ConnectCallback connectCallback;
     private TagReadCallback tagReadCallback;
@@ -68,7 +68,7 @@ public class MiniRfidClient {
         client.onTagEpcOver = new HandlerTagEpcOver() {
             @Override
             public void log(String readerName, LogBaseEpcOver info) {
-                if (batchOverCallback != null) {
+                if (info != null && batchOverCallback != null) {
                     mainHandler.post(batchOverCallback::onBatchOver);
                 }
                 Log.i(TAG, "EPC batch over from " + readerName);

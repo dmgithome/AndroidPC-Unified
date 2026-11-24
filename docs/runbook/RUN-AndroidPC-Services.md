@@ -48,7 +48,8 @@ adb shell am start-foreground-service -n com.hzmct.androidpc/.smartlock.service.
 ## 5. 故障定位
 - 订阅表：`SimpleMqttClientManager.getSubscriptions()`；自动重连后会重放本地订阅表。
 - 状态广播：`SmartLockGatewayService.ACTION_STATUS_UPDATE`，附带 `gateway_online`/`lock_online` 与电量/门锁状态字段。
-- RFID 心跳：`RfidMonitorService` 定时 `ping()` 并使用时间窗口评估在线状态。
+- RFID 启动时首页显示“检测中”。服务接通后立即查询读写器，收到应答或读卡上报后显示“在线”，首次连接失败或查询超时则显示“离线”。后续按心跳间隔复测，已在线设备的短暂中断按报警延时保留宽限期。
+- “监控已停用”和“未配置读写器”不会触发 RFID 离线提醒。磁盘上的 `rfid_online` 记录上次确认的结果，首页和离线日志页显示本次监控的状态。
 
 ## 6. 注意
 - 生产环境建议固定镜像与官方仓库优先级；

@@ -51,6 +51,11 @@ public class SessionManager {
     private static final String KEY_SESSION_TOKEN = "session_token";
     private static final String KEY_API_TOKEN = "api_token";
     private static final String KEY_SESSION_ID = "session_id";
+    private static final String KEY_ROLE = "user_role";
+    private static final String KEY_REAL_NAME = "real_name";
+    private static final String KEY_DEPARTMENT = "department";
+    private static final String KEY_NFC_CARD = "nfc_card";
+    private static final String KEY_LOCAL_ACCOUNT = "local_account";
     private static final String KEY_SESSION_START_TIME = "session_start_time";
     private static final String KEY_LAST_ACTIVITY_TIME = "last_activity_time";
     private static final String KEY_IS_SESSION_ACTIVE = "is_session_active";
@@ -64,8 +69,7 @@ public class SessionManager {
     
     private SessionListener listener;
     
-    private SessionManager() {
-        Context context = AndroidPCApplication.getContext();
+    private SessionManager(Context context) {
         this.context = context.getApplicationContext();
         // 使用加密SharedPreferences存储会话令牌等敏感数据
         this.preferences = SecurePrefs.get(this.context, PREF_NAME);
@@ -77,21 +81,14 @@ public class SessionManager {
     }
     
     public static SessionManager getInstance() {
-        if (instance == null) {
-            synchronized (SessionManager.class) {
-                if (instance == null) {
-                    instance = new SessionManager();
-                }
-            }
-        }
-        return instance;
+        return getInstance(AndroidPCApplication.getContext());
     }
-    
+
     public static SessionManager getInstance(Context context) {
         if (instance == null) {
             synchronized (SessionManager.class) {
                 if (instance == null) {
-                    instance = new SessionManager();
+                    instance = new SessionManager(context);
                 }
             }
         }
@@ -126,8 +123,9 @@ public class SessionManager {
                 
                 Log.d(TAG, "Session data - userId: " + userId + ", username: " + username + ", lastActivity: " + lastActivityTime);
                 
+                String role = preferences.getString(KEY_ROLE, null);
                 // 检查必要的数据是否存在
-                if (userId == null || userId.trim().isEmpty() || 
+                if (role == null || userId == null || userId.trim().isEmpty() ||
                     username == null || username.trim().isEmpty() ||
                     apiToken == null || apiToken.trim().isEmpty() ||
                     sessionId == null || sessionId.trim().isEmpty()) {
@@ -146,9 +144,11 @@ public class SessionManager {
                     currentUser = new UserInfo();
                     currentUser.setUserId(userId);
                     currentUser.setUsername(username);
-                    currentUser.setRealName(username); // 设置显示名称
-                    currentUser.setRole(UserRole.OPERATOR); // 默认角色
-                    currentUser.setDepartment("技术部"); // 默认部门
+                    currentUser.setRealName(preferences.getString(KEY_REAL_NAME, null));
+                    currentUser.setRole(UserRole.valueOf(role));
+                    currentUser.setDepartment(preferences.getString(KEY_DEPARTMENT, null));
+                    currentUser.setNfcCardId(preferences.getString(KEY_NFC_CARD, null));
+                    currentUser.setIsLocalAccount(preferences.getBoolean(KEY_LOCAL_ACCOUNT, false));
                     currentUser.setLastLoginTime(lastActivityTime);
                     currentUser.setActive(true); // 激活用户
                     currentUser.setToken(apiToken); // 设置API令牌
@@ -265,7 +265,13 @@ public class SessionManager {
      */
     public void updateActivity() {
         if (isActive) {
+            if (getRemainingTime() == 0) {
+                endSession("会话超时");
+                if (listener != null) listener.onSessionTimeout();
+                return;
+            }
             lastActivityTime = System.currentTimeMillis();
+            preferences.edit().putLong(KEY_LAST_ACTIVITY_TIME, lastActivityTime).apply();
             Log.d(TAG, "更新用户活动时间");
             
             // 重启超时检测
@@ -320,7 +326,7 @@ public class SessionManager {
      * @return 是否活跃
      */
     public boolean isSessionActive() {
-        return isActive && currentUser != null;
+        return isActive && currentUser != null && getRemainingTime() > 0;
     }
     
     /**
@@ -419,12 +425,12 @@ public class SessionManager {
                     }
                     
                     // 继续检测，60秒后再次检查
-                    timeoutHandler.postDelayed(this, 60 * 1000);
+                    timeoutHandler.postDelayed(this, Math.min(60_000L, remainingTime));
                 }
             }
         };
         
-        timeoutHandler.postDelayed(timeoutRunnable, 60 * 1000); // 60秒后开始检查
+        timeoutHandler.postDelayed(timeoutRunnable, Math.min(60_000L, getRemainingTime()));
         Log.d(TAG, "启动会话超时检测");
     }
     
@@ -447,6 +453,11 @@ public class SessionManager {
             editor.putBoolean(KEY_IS_SESSION_ACTIVE, true);
             editor.putString(KEY_USER_ID, currentUser.getUserId());
             editor.putString(KEY_USERNAME, currentUser.getUsername());
+            editor.putString(KEY_ROLE, currentUser.getRole().name());
+            editor.putString(KEY_REAL_NAME, currentUser.getRealName());
+            editor.putString(KEY_DEPARTMENT, currentUser.getDepartment());
+            editor.putString(KEY_NFC_CARD, currentUser.getNfcCardId());
+            editor.putBoolean(KEY_LOCAL_ACCOUNT, currentUser.isLocalAccount());
             editor.putString(KEY_SESSION_TOKEN, generateSessionToken());
             editor.putString(KEY_API_TOKEN, currentUser.getToken());
             editor.putString(KEY_SESSION_ID, currentUser.getSessionId());
@@ -464,6 +475,11 @@ public class SessionManager {
         editor.remove(KEY_IS_SESSION_ACTIVE);
         editor.remove(KEY_USER_ID);
         editor.remove(KEY_USERNAME);
+        editor.remove(KEY_ROLE);
+        editor.remove(KEY_REAL_NAME);
+        editor.remove(KEY_DEPARTMENT);
+        editor.remove(KEY_NFC_CARD);
+        editor.remove(KEY_LOCAL_ACCOUNT);
         editor.remove(KEY_SESSION_TOKEN);
         editor.remove(KEY_API_TOKEN);
         editor.remove(KEY_SESSION_ID);

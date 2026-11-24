@@ -48,10 +48,6 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
     private static final String KEY_GATEWAY_ONLINE = "gateway_online";
     private static final String KEY_LOCK_LAST_SEEN_MS = "lock_last_seen_ms";
     private static final String KEY_LOCK_ONLINE = "lock_online";
-    // 事件记录用：上一次已记录的在线状态（用于检测状态翻转）
-    private static final String KEY_GATEWAY_LAST_EVENT = "gateway_last_event_online";
-    private static final String KEY_LOCK_LAST_EVENT = "lock_last_event_online";
-
     // 广播：状态变更
     public static final String ACTION_STATUS_UPDATE = "com.hzmct.androidpc.smartlock.STATUS_UPDATE";
 
@@ -60,7 +56,6 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
     private java.util.concurrent.ScheduledFuture<?> queryTask;
     private SharedPreferences.OnSharedPreferenceChangeListener prefListener;
     private String lastGatewayId;
-    private final Object logLock = new Object();
 
     // 周期（可按需调整）
     private static final long STATUS_FLUSH_INTERVAL_MS = 10_000; // 每10s刷新状态（广播/写SP）
@@ -90,8 +85,10 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
                     AppLog.i(TAG, "GatewayId changed: " + lastGatewayId + " -> " + gw);
                     resubscribeGatewayTopic(lastGatewayId, gw);
                     lastGatewayId = gw;
+                    tickFlushStatus();
                 } else if (KEY_LOCK_ID.equals(key)) {
                     AppLog.i(TAG, "LockId changed: " + getLockId());
+                    tickFlushStatus();
                     scheduler.execute(this::tickQueryLock);
                 }
             } catch (Throwable t) { AppLog.w(TAG, "prefListener error", t); }
@@ -100,11 +97,7 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
         // 监听报警设置变更广播
         android.content.IntentFilter ff = new android.content.IntentFilter("com.hzmct.androidpc.ALERT_SETTINGS_CHANGED");
         try {
-            if (android.os.Build.VERSION.SDK_INT >= 33) {
-                registerReceiver(settingsReceiver, ff, Context.RECEIVER_NOT_EXPORTED);
-            } else {
-                registerReceiver(settingsReceiver, ff);
-            }
+            androidx.core.content.ContextCompat.registerReceiver(this, settingsReceiver, ff, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         } catch (Throwable t) { AppLog.w(TAG, "registerReceiver(settingsReceiver) failed", t); }
 
         // 立即尝试连接并订阅一次
@@ -205,7 +198,7 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
 
     // ============ MQTT 回调 ============
     @Override
-    public void onMessageReceived(String topic, String message) {
+    public synchronized void onMessageReceived(String topic, String message) {
         try {
             String gw = getGatewayId();
             String deviceTopic = TextUtils.isEmpty(gw) ? null : ("device/" + gw);
@@ -214,12 +207,12 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
                 String cmd = obj.optString("cmd", "");
                 if ("heartbeat".equalsIgnoreCase(cmd)) {
                     // 记录心跳时间并应答
-                    setLong(KEY_GATEWAY_LAST_HEARTBEAT_MS, System.currentTimeMillis());
-                    setBoolean(KEY_GATEWAY_ONLINE, true);
 
                     String hbId = obj.optString("id", null);
-                    String hbClient = obj.optString("clientId", gw);
+                    String hbClient = obj.optString("clientId", "");
                     if (!TextUtils.isEmpty(hbId) && !TextUtils.isEmpty(hbClient) && hbClient.equals(gw)) {
+                        sp().edit().putLong(KEY_GATEWAY_LAST_HEARTBEAT_MS, System.currentTimeMillis())
+                                .putString("heartbeat_gateway", gw).apply();
                         JSONObject ack = new JSONObject();
                         ack.put("cmd", "heartbeat");
                         ack.put("clientId", hbClient);
@@ -233,8 +226,15 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
                     }
                 } else if ("lockInfo".equalsIgnoreCase(cmd) || "configLock".equalsIgnoreCase(cmd)) {
                     // 任一锁返回均可视为锁在线（按需求：有MQTT返回就在线）
-                    setLong(KEY_LOCK_LAST_SEEN_MS, System.currentTimeMillis());
-                    setBoolean(KEY_LOCK_ONLINE, true);
+                    if (!gw.equals(obj.optString("clientId")) || !getLockId().equals(obj.optString("lockId"))) return;
+                    String lock = obj.getString("lockId");
+                    sp().edit().putLong(KEY_LOCK_LAST_SEEN_MS, System.currentTimeMillis())
+                            .putString("seen_lock_gateway", gw).putString("seen_lock_id", lock).apply();
+                    int fingers = obj.optInt("authFinger", -1);
+                    if ("lockInfo".equalsIgnoreCase(cmd) && fingers >= 0) {
+                        new com.hzmct.androidpc.smartlock.util.FingerCountManager(this).setCount(gw, lock, fingers);
+                    }
+
                     OnlineEventLogger.get(this).logLock(true, cmd, getGatewayId(), getLockId());
 
                     // 解析并集中写入细节状态，供全局展示复用
@@ -266,10 +266,12 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
     }
 
     @Override
-    public void onDisconnected() {
+    public synchronized void onDisconnected() {
         AppLog.w(TAG, "MQTT disconnected (service)");
-        setBoolean(KEY_GATEWAY_ONLINE, false);
-        OnlineEventLogger.get(this).logMqtt(false, "disconnect");
+        setLong(KEY_GATEWAY_LAST_HEARTBEAT_MS, 0L);
+        setLong(KEY_LOCK_LAST_SEEN_MS, 0L);
+        OnlineEventLogger.get(this).logGateway(false, "disconnect", getGatewayId(), getLockId());
+        OnlineEventLogger.get(this).logLock(false, "disconnect", getGatewayId(), getLockId());
         broadcastStatus();
     }
 
@@ -296,64 +298,34 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
             req.put("cmd", "lockInfo");
             req.put("clientId", gw);
             req.put("lockId", lockId);
-            req.put("id", String.valueOf(System.currentTimeMillis()));
+            req.put("id", com.hzmct.androidpc.smartlock.bridge.SmartLockCommandQueue.newMessageId());
             boolean ok = mqtt.publishMessage(down, req.toString(), 1);
             AppLog.i(TAG, "Periodic lockInfo -> " + down + " lockId=" + lockId + ", ok=" + ok);
         } catch (Throwable t) { AppLog.w(TAG, "tickQueryLock error", t); }
     }
 
-    private void tickFlushStatus() {
+    private synchronized void tickFlushStatus() {
         try {
             long now = System.currentTimeMillis();
             long lastHb = getLong(KEY_GATEWAY_LAST_HEARTBEAT_MS, 0L);
             long gwTimeout = alertSettings.getGatewayHeartbeatOfflineMs();
-            boolean gwOnline = lastHb > 0 && (now - lastHb) < gwTimeout;
-            boolean prevGwOnline = sp().getBoolean(KEY_GATEWAY_ONLINE, false);
-            setBoolean(KEY_GATEWAY_ONLINE, gwOnline);
+            boolean gwOnline = getGatewayId().equals(sp().getString("heartbeat_gateway", null))
+                    && lastHb > 0 && now - lastHb < gwTimeout;
+
 
             long lastLock = getLong(KEY_LOCK_LAST_SEEN_MS, 0L);
             long lockInterval = TimeUnit.MINUTES.toMillis(Math.max(1, alertSettings.getLockQueryIntervalMinutes()));
             long grace = alertSettings.getLockOfflineGraceMs();
-            boolean lockOnline = lastLock > 0 && (now - lastLock) < (lockInterval + grace);
-            boolean prevLockOnline = sp().getBoolean(KEY_LOCK_ONLINE, false);
-            setBoolean(KEY_LOCK_ONLINE, lockOnline);
-
-            // 检测状态翻转并记录日志/声音提示
-            detectAndLogStatusChange(prevGwOnline, gwOnline, true,
-                    (now - lastHb) >= gwTimeout ? "timeout" : "heartbeat");
-            detectAndLogStatusChange(prevLockOnline, lockOnline, false,
-                    (now - lastLock) >= (lockInterval + grace) ? "no_response" : "lockInfo");
-
-            // 定期刷新报警激活态（用于统一延迟后自动触发蜂鸣/横幅）
-            try { OnlineEventLogger.get(this).refreshAlert(); } catch (Throwable ignore) {}
-
+            boolean lockOnline = getGatewayId().equals(sp().getString("seen_lock_gateway", null))
+                    && getLockId().equals(sp().getString("seen_lock_id", null))
+                    && lastLock > 0 && now - lastLock < lockInterval + grace;
+            OnlineEventLogger events = OnlineEventLogger.get(this);
+            events.logGateway(gwOnline, gwOnline ? "heartbeat" : "timeout", getGatewayId(), getLockId());
+            events.logLock(lockOnline, lockOnline ? "lockInfo" : "no_response", getGatewayId(), getLockId());
+            events.refreshAlert();
             broadcastStatus();
         } catch (Throwable t) { AppLog.w(TAG, "tickFlushStatus error", t); }
     }
-
-    private void detectAndLogStatusChange(boolean previous, boolean current, boolean isGateway, String cause) {
-        try {
-            // 若状态无变化则跳过
-            if (previous == current) return;
-            boolean lastEvent = sp().getBoolean(isGateway ? KEY_GATEWAY_LAST_EVENT : KEY_LOCK_LAST_EVENT, !current);
-            if (lastEvent != current) {
-                // 记录事件日志
-                if (isGateway) {
-                    OnlineEventLogger.get(this).logGateway(current, cause, getGatewayId(), getLockId());
-                } else {
-                    OnlineEventLogger.get(this).logLock(current, cause, getGatewayId(), getLockId());
-                }
-                // 更新上次记录的事件状态
-                sp().edit().putBoolean(isGateway ? KEY_GATEWAY_LAST_EVENT : KEY_LOCK_LAST_EVENT, current).apply();
-                // 若从在线->离线，发出声音提示
-                if (!current) {
-                    // 声音由 OnlineEventLogger 的心跳提示管理器统一处理
-                }
-            }
-        } catch (Throwable t) { AppLog.w(TAG, "detectAndLogStatusChange error", t); }
-    }
-
-    // 移除本地写文件/清理方法，统一移交给 OnlineEventLogger
 
     // ============ 状态 & SP ============
     private SharedPreferences sp() { return getSharedPreferences(PREFS_NAME, MODE_PRIVATE); }
@@ -363,17 +335,16 @@ public class SmartLockGatewayService extends Service implements SimpleMqttClient
     private String getLockId() { return sp().getString(KEY_LOCK_ID, ""); }
     private void setLong(String k, long v) { sp().edit().putLong(k, v).apply(); }
     private long getLong(String k, long def) { return sp().getLong(k, def); }
-    private void setBoolean(String k, boolean v) { sp().edit().putBoolean(k, v).apply(); }
 
     private void broadcastStatus() {
         try {
-            boolean gw = sp().getBoolean(KEY_GATEWAY_ONLINE, false);
-            boolean lk = sp().getBoolean(KEY_LOCK_ONLINE, false);
+            boolean gw = stateSp().getBoolean(KEY_GATEWAY_ONLINE, false);
+            boolean lk = stateSp().getBoolean(KEY_LOCK_ONLINE, false);
             // 读取集中状态的细节字段（若已写入）
             int battery = stateSp().getInt("lock_battery", -1);
             int lockState = stateSp().getInt("lock_state", Integer.MIN_VALUE);
             int openState = stateSp().getInt("door_state", Integer.MIN_VALUE);
-            Intent i = new Intent(ACTION_STATUS_UPDATE);
+            Intent i = new Intent(ACTION_STATUS_UPDATE).setPackage(getPackageName());
             i.putExtra("gateway_online", gw);
             i.putExtra("lock_online", lk);
             i.putExtra("battery", battery);
