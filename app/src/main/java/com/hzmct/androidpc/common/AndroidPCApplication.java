@@ -82,6 +82,13 @@ public class AndroidPCApplication extends Application {
         registerActivityLifecycleCallbacks(services);
         if (android.os.Build.VERSION.SDK_INT < 31) services.startCoreServices(this);
 
+        // 启动内网定期自更新检查（Root 设备静默升级，无 Root 自动跳过不打扰）
+        try {
+            com.hzmct.androidpc.common.update.AppUpdateManager.getInstance(this).startPeriodicCheck();
+        } catch (Throwable t) {
+            AppLog.w(TAG, "Start periodic update checker failed", t);
+        }
+
         AppLog.i(TAG, "AndroidPC Application initialized");
     }
     

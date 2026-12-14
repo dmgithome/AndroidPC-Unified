@@ -3,6 +3,18 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+// 读取可选签名配置（优先本地 signing.properties，其次环境变量 / GitHub Secrets）
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file('signing.properties')
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+def releaseStoreFilePath = keystoreProps['STORE_FILE'] ?: System.getenv('RELEASE_STORE_FILE') ?: ''
+def releaseStorePassword = keystoreProps['STORE_PASSWORD'] ?: System.getenv('RELEASE_STORE_PASSWORD') ?: ''
+def releaseKeyAlias = keystoreProps['KEY_ALIAS'] ?: System.getenv('RELEASE_KEY_ALIAS') ?: ''
+def releaseKeyPassword = keystoreProps['KEY_PASSWORD'] ?: System.getenv('RELEASE_KEY_PASSWORD') ?: ''
+def hasReleaseSigning = releaseStoreFilePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword && file(releaseStoreFilePath).exists()
+
 android {
     namespace 'com.hzmct.androidpc'
     compileSdk 34
@@ -11,8 +23,8 @@ android {
         applicationId "com.hzmct.androidpc"
         minSdk 28
         targetSdk 34
-        versionCode 1
-        versionName "1.0.0"
+        versionCode (System.getenv('APP_VERSION_CODE') ?: '1').toInteger()
+        versionName (System.getenv('APP_VERSION_NAME') ?: '1.0.0')
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         
@@ -23,6 +35,19 @@ android {
         
         // 启用MultiDex支持
         multiDexEnabled true
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(releaseStoreFilePath)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+            v1SigningEnabled true
+            v2SigningEnabled true
+        }
     }
 
     buildTypes {
@@ -37,6 +62,9 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             // 发布版本禁用本地管理员登录
             buildConfigField "boolean", "ENABLE_LOCAL_ADMIN", "false"
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
     }
     

@@ -3,3 +3,7 @@
 /.gradle/
 /.venv/
 /app/.cxx/
+*.keystore
+*.jks
+signing.properties
+key.properties

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Release：默认禁止明文流量 -->
-    <base-config cleartextTrafficPermitted="false" />
+    <!-- 手术室纯内网环境：允许访问内网 HTTP 后端及更新源（如 http://172.25.5.250:5099） -->
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>
-

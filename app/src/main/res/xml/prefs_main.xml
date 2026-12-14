@@ -8,9 +8,14 @@
             android:title="系统设置（无弹窗）"
             android:summary="编辑系统显示名称" />
         <Preference
-            android:title="版本"
-            android:summary="@string/app_version"
-            android:enabled="false" />
+            android:key="check_app_update"
+            android:title="版本与内网更新"
+            android:summary="@string/app_version" />
+        <SwitchPreferenceCompat
+            android:key="auto_silent_update"
+            android:title="Root 自动静默升级"
+            android:summary="开启后检测到新版本将在后台静默覆盖安装并自动重启（仅 Root 设备生效）"
+            android:defaultValue="true" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="报警与提醒">
