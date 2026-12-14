@@ -45,7 +45,7 @@ import okhttp3.ResponseBody;
  *
  * 更新源约定：<apiBaseUrl>/updates/androidpc/latest.json
  * 安装策略：
- * - 具备 Root 权限且开启自动静默升级时，采用流式 `pm install -r -d -S` 静默覆盖安装并自动拉起；
+ * - 具备 Root 权限且开启自动静默升级时，采用流式 `pm install -r -S` 静默覆盖安装并自动拉起；
  * - 否则自动回退为标准 Android FileProvider 安装确认流程。
  */
 public class AppUpdateManager {
@@ -55,6 +55,8 @@ public class AppUpdateManager {
     private static final String MANIFEST_FILE = "latest.json";
     private static final String PREFS_NAME = "app_update_prefs";
     private static final String KEY_AUTO_SILENT = "auto_silent_update";
+    private static final String KEY_PENDING_VERSION = "pending_install_version";
+    private static final String KEY_LAST_RESULT = "last_install_result";
     private static final long INITIAL_DELAY_SECONDS = 45L;
     private static final long PERIOD_HOURS = 2L;
 
@@ -86,7 +88,7 @@ public class AppUpdateManager {
         public final String notes;
         public final String publishedAt;
 
-        public UpdateManifest(
+        private UpdateManifest(
                 String app,
                 long versionCode,
                 String versionName,
@@ -117,7 +119,7 @@ public class AppUpdateManager {
 
     public interface DownloadInstallCallback {
         void onProgress(int percent, long downloadedBytes, long totalBytes);
-        void onSilentInstallStarted();
+        void onSilentInstallConfirmed();
         void onPromptInstall(@NonNull File apkFile, boolean needsPermissionSetting);
         void onError(@NonNull String message);
     }
@@ -139,7 +141,7 @@ public class AppUpdateManager {
 
     public boolean isAutoSilentEnabled() {
         SharedPreferences sp = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        return sp.getBoolean(KEY_AUTO_SILENT, true);
+        return sp.getBoolean(KEY_AUTO_SILENT, false);
     }
 
     public void setAutoSilentEnabled(boolean enabled) {
@@ -180,11 +182,7 @@ public class AppUpdateManager {
     }
 
     private String buildApkUrl(String file) {
-        if (file.startsWith("http://") || file.startsWith("https://")) {
-            return file;
-        }
-        String cleanFile = file.startsWith("/") ? file.substring(1) : file;
-        return NetworkConfig.getInstance(appContext).getFullApiUrl(UPDATE_BASE_PATH + "/" + cleanFile);
+        return NetworkConfig.getInstance(appContext).getFullApiUrl(UPDATE_BASE_PATH + "/" + file);
     }
 
     /**
@@ -194,6 +192,8 @@ public class AppUpdateManager {
         if (!periodicStarted.compareAndSet(false, true)) {
             return;
         }
+        // 覆盖安装通常会结束旧进程。新进程从 PackageManager 核对实际结果。
+        workerExecutor.execute(this::reconcileInstall);
         scheduler.scheduleWithFixedDelay(() -> {
             try {
                 runBackgroundSilentCheck();
@@ -228,7 +228,8 @@ public class AppUpdateManager {
             }
             AppLog.i(TAG, "Background silent update triggered: " + currentCode + " -> " + manifest.versionCode);
             File apkFile = downloadAndVerifySync(manifest, null);
-            boolean launched = triggerRootSilentInstall(apkFile);
+            if (!isAutoSilentEnabled()) return;
+            boolean launched = triggerRootSilentInstall(apkFile, manifest.versionCode);
             if (!launched) {
                 AppLog.w(TAG, "Root silent install failed for " + apkFile.getAbsolutePath());
             }
@@ -287,9 +288,9 @@ public class AppUpdateManager {
             try {
                 File apkFile = downloadAndVerifySync(manifest, callback);
                 if (trySilentIfRoot && isAutoSilentEnabled() && canRunRootSu()) {
-                    boolean ok = triggerRootSilentInstall(apkFile);
+                    boolean ok = triggerRootSilentInstall(apkFile, manifest.versionCode);
                     if (ok) {
-                        post(callback::onSilentInstallStarted);
+                        post(callback::onSilentInstallConfirmed);
                         return;
                     }
                     AppLog.w(TAG, "Silent install unavailable, falling back to system installer");
@@ -299,7 +300,7 @@ public class AppUpdateManager {
                 post(() -> callback.onPromptInstall(apkFile, needsPermission));
             } catch (Throwable t) {
                 String msg = t.getMessage() != null ? t.getMessage() : "未知错误";
-                post(() -> callback.onError("下载或校验失败: " + msg));
+                post(() -> callback.onError("更新失败: " + msg));
             } finally {
                 taskRunning.set(false);
             }
@@ -349,20 +350,14 @@ public class AppUpdateManager {
             if (body == null) {
                 throw new IllegalStateException("更新清单响应为空");
             }
-            JSONObject obj = new JSONObject(body.string());
-            long versionCode = obj.optLong("versionCode", 0L);
-            String versionName = obj.optString("versionName", "").trim();
-            String file = obj.optString("file", "").trim();
-            if (versionCode <= 0L || TextUtils.isEmpty(file)) {
-                throw new IllegalStateException("latest.json 缺少有效的 versionCode 或 file 字段");
-            }
+            JSONObject obj = UpdateVerifier.verifyManifest(body.string());
             return new UpdateManifest(
-                    obj.optString("app", "androidpc"),
-                    versionCode,
-                    TextUtils.isEmpty(versionName) ? String.valueOf(versionCode) : versionName,
-                    file,
-                    obj.optString("sha256", "").trim().toLowerCase(Locale.US),
-                    obj.optLong("size", -1L),
+                    obj.getString("app"),
+                    obj.getLong("versionCode"),
+                    obj.getString("versionName"),
+                    obj.getString("file"),
+                    obj.getString("sha256"),
+                    obj.getLong("size"),
                     obj.optBoolean("force", false),
                     obj.optString("notes", ""),
                     obj.optString("publishedAt", "")
@@ -385,13 +380,14 @@ public class AppUpdateManager {
         }
 
         // 若本地已有同名且 SHA-256 校验通过的 APK，直接复用避免重复下载
-        if (targetFile.exists() && !TextUtils.isEmpty(manifest.sha256)) {
+        if (targetFile.isFile() && targetFile.length() == manifest.size) {
             String existingHash = computeSha256(targetFile);
             if (manifest.sha256.equalsIgnoreCase(existingHash)) {
                 if (callback != null) {
                     long len = targetFile.length();
                     post(() -> callback.onProgress(100, len, len));
                 }
+                UpdateVerifier.verifyApk(appContext, targetFile, manifest);
                 return targetFile;
             }
             //noinspection ResultOfMethodCallIgnored
@@ -419,7 +415,7 @@ public class AppUpdateManager {
             if (body == null) {
                 throw new IllegalStateException("下载响应体为空");
             }
-            long totalBytes = body.contentLength() > 0 ? body.contentLength() : manifest.size;
+            long totalBytes = manifest.size;
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             long downloaded = 0L;
             int lastPercent = -1;
@@ -429,6 +425,7 @@ public class AppUpdateManager {
                 byte[] buffer = new byte[16 * 1024];
                 int read;
                 while ((read = in.read(buffer)) != -1) {
+                    if (downloaded + read > manifest.size) throw new SecurityException("安装包超出清单大小");
                     out.write(buffer, 0, read);
                     digest.update(buffer, 0, read);
                     downloaded += read;
@@ -447,7 +444,7 @@ public class AppUpdateManager {
             }
 
             String actualSha256 = toHex(digest.digest());
-            if (!TextUtils.isEmpty(manifest.sha256) && !manifest.sha256.equalsIgnoreCase(actualSha256)) {
+            if (downloaded != manifest.size || !manifest.sha256.equals(actualSha256)) {
                 //noinspection ResultOfMethodCallIgnored
                 tmpFile.delete();
                 throw new IllegalStateException("APK SHA-256 校验失败，已丢弃损坏文件");
@@ -460,22 +457,14 @@ public class AppUpdateManager {
             if (!tmpFile.renameTo(targetFile)) {
                 throw new IllegalStateException("无法保存已校验的更新文件");
             }
-            // 确保 root/system 进程可读
-            //noinspection ResultOfMethodCallIgnored
-            targetFile.setReadable(true, false);
+            UpdateVerifier.verifyApk(appContext, targetFile, manifest);
             return targetFile;
         }
     }
 
     private File getUpdatesDir() {
-        File dir = appContext.getExternalFilesDir("updates");
-        if (dir == null) {
-            dir = new File(appContext.getFilesDir(), "updates");
-        }
-        if (!dir.exists()) {
-            //noinspection ResultOfMethodCallIgnored
-            dir.mkdirs();
-        }
+        File dir = new File(appContext.getFilesDir(), "updates");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("无法创建应用私有更新目录");
         return dir;
     }
 
@@ -520,26 +509,52 @@ public class AppUpdateManager {
         }
     }
 
-    /**
-     * 通过 Root 独立后台会话执行流式 `pm install -r -d -S` 静默覆盖安装并拉起新版本。
-     * 配合 UpdateCompletedReceiver（ACTION_MY_PACKAGE_REPLACED）提供双保险自动恢复服务。
-     */
-    private boolean triggerRootSilentInstall(@NonNull File apkFile) {
+    public String getLastInstallResult() {
+        return appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_LAST_RESULT, "");
+    }
+
+    private boolean reconcileInstall() {
+        SharedPreferences state = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        long expected = state.getLong(KEY_PENDING_VERSION, 0);
+        if (expected == 0) return false;
+        long installed = getCurrentVersionCode();
+        boolean confirmed = expected == installed;
+        String result = confirmed ? "已确认升级至 " + installed
+                : "静默升级未确认，目标 " + expected + "，当前 " + installed;
+        state.edit().remove(KEY_PENDING_VERSION).putString(KEY_LAST_RESULT, result).commit();
+        AppLog.i(TAG, result);
+        return confirmed;
+    }
+
+    private boolean triggerRootSilentInstall(@NonNull File apkFile, long target) throws Exception {
+        SharedPreferences state = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (!state.edit().putLong(KEY_PENDING_VERSION, target)
+                .putString(KEY_LAST_RESULT, "等待确认升级至 " + target).commit()) {
+            throw new IllegalStateException("无法保存升级状态");
+        }
+
+        // 前台等待实际安装命令。安装成功导致进程被替换时由新进程确认。
+        String path = apkFile.getAbsolutePath().replace("'", "'\\''");
+        String cmd = "cat '" + path + "' | pm install -r -S " + apkFile.length()
+                + " >/dev/null 2>&1 && am start -n " + appContext.getPackageName()
+                + "/.login.SplashLoginActivity >/dev/null 2>&1";
+        Process proc;
         try {
-            String path = apkFile.getAbsolutePath().replace("'", "'\\''");
-            long size = apkFile.length();
-            String pkg = appContext.getPackageName();
-            String cmd = "nohup sh -c \"(cat '" + path + "' | pm install -r -d -S " + size
-                    + " && sleep 1 && am start -n " + pkg + "/.login.SplashLoginActivity) >/dev/null 2>&1\" >/dev/null 2>&1 &";
-            Process proc = new ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start();
-            boolean finished = proc.waitFor(5, TimeUnit.SECONDS);
-            int code = finished ? proc.exitValue() : 0;
-            AppLog.i(TAG, "Triggered root silent install (exit=" + code + ") for " + apkFile.getName());
-            return code == 0;
-        } catch (Throwable t) {
-            AppLog.w(TAG, "triggerRootSilentInstall failed: " + t.getMessage());
+            proc = new ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start();
+        } catch (java.io.IOException e) {
+            reconcileInstall();
+            AppLog.w(TAG, "无法启动静默安装", e);
             return false;
         }
+        if (!proc.waitFor(120, TimeUnit.SECONDS)) {
+            proc.destroy();
+            if (reconcileInstall()) return true;
+            throw new IllegalStateException("静默安装超时，请核对当前版本");
+        }
+        int exitCode = proc.exitValue();
+        boolean confirmed = reconcileInstall();
+        if (!confirmed) AppLog.w(TAG, "静默安装未生效，退出码 " + exitCode);
+        return confirmed;
     }
 
     private static String computeSha256(File file) throws Exception {

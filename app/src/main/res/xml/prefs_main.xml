@@ -15,7 +15,7 @@
             android:key="auto_silent_update"
             android:title="Root 自动静默升级"
             android:summary="开启后检测到新版本将在后台静默覆盖安装并自动重启（仅 Root 设备生效）"
-            android:defaultValue="true" />
+            android:defaultValue="false" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="报警与提醒">

@@ -33,8 +33,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 com.hzmct.androidpc.common.update.AppUpdateManager.getInstance(ctx);
         Preference checkUpdate = findPreference("check_app_update");
         if (checkUpdate != null) {
+            String lastResult = updateMgr.getLastInstallResult();
             checkUpdate.setSummary("当前版本 v" + updateMgr.getCurrentVersionName()
-                    + " (code " + updateMgr.getCurrentVersionCode() + ") · 点击检查内网更新");
+                    + " (code " + updateMgr.getCurrentVersionCode() + ") · 点击检查内网更新"
+                    + (lastResult.isEmpty() ? "" : "\n" + lastResult));
             checkUpdate.setOnPreferenceClickListener(p -> {
                 triggerManualUpdateCheck(updateMgr, checkUpdate);
                 return true;
@@ -220,10 +222,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             }
 
             @Override
-            public void onSilentInstallStarted() {
+            public void onSilentInstallConfirmed() {
                 if (!isAdded()) return;
-                checkUpdatePref.setSummary("下载校验完成，正在静默安装并重启...");
-                android.widget.Toast.makeText(ctx, "正在静默安装新版本，应用将自动重启", android.widget.Toast.LENGTH_LONG).show();
+                checkUpdatePref.setSummary("已确认安装新版本");
+                android.widget.Toast.makeText(ctx, "已确认安装新版本", android.widget.Toast.LENGTH_LONG).show();
             }
 
             @Override
