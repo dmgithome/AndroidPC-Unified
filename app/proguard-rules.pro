@@ -39,3 +39,6 @@
 # 保留生成的R类（通常无需，但便于阅读）
 -keep class **.R$* { *; }
 
+# The NFC JNI library resolves Device.path, Device.speed and the other
+# serial-port fields by their exact Java names when the physical port opens.
+-keep class android_serialport_api.** { *; }

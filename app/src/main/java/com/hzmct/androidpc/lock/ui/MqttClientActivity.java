@@ -180,7 +180,7 @@ public class MqttClientActivity extends BaseActivity implements SimpleMqttClient
         // 使用加密SP存储 MQTT 凭据
         sharedPreferences = SecurePrefs.get(this, PREFS_NAME);
         
-        editBrokerUrl.setText(sharedPreferences.getString("broker_url", "tcp://broker.emqx.io:1883"));
+        editBrokerUrl.setText(sharedPreferences.getString("broker_url", SimpleMqttClientManager.defaultBrokerUrl()));
         editUsername.setText(sharedPreferences.getString("username", ""));
         editPassword.setText(sharedPreferences.getString("password", ""));
         editClientId.setText(sharedPreferences.getString("client_id", ""));

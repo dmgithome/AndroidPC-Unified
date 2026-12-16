@@ -13,7 +13,7 @@ import com.hzmct.androidpc.smartlock.service.SmartLockGatewayService;
 
 /**
  * 接收 ACTION_MY_PACKAGE_REPLACED 广播：
- * 在应用自身通过静默安装或系统安装器覆盖升级完成后，自动恢复 RFID / 智能锁守护服务并拉起界面。
+ * 在应用自身经用户确认完成系统覆盖升级完成后，自动恢复 RFID / 智能锁守护服务并拉起界面。
  */
 public class UpdateCompletedReceiver extends BroadcastReceiver {
 

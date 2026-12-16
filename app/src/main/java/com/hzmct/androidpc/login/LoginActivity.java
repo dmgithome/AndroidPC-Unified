@@ -57,6 +57,7 @@ public class LoginActivity extends BaseActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_login);
+        com.hzmct.androidpc.common.update.UpdatePanel.bind(this, this, findViewById(R.id.app_update_entry));
         
         initViews();
         initData();

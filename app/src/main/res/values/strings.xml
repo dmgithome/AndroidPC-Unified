@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">智慧门禁系统</string>
-    <string name="app_version">1.0.0</string>
     
     <!-- 登录相关 -->
     <string name="login_title">用户登录</string>

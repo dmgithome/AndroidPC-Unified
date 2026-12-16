@@ -336,6 +336,8 @@ public class MainActivity extends BaseActivity {
         @Override
         public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
             super.onViewCreated(view, savedInstanceState);
+            com.hzmct.androidpc.common.update.UpdatePanel.bind(requireActivity(), getViewLifecycleOwner(),
+                    view.findViewById(R.id.app_update_entry));
 
             // 初始化 ViewModel
             abnormalViewModel = new ViewModelProvider(this).get(com.hzmct.androidpc.rfid.viewmodel.AbnormalViewModel.class);

@@ -66,6 +66,9 @@ public class AndroidPCApplication extends Application {
         
         // 初始化全局配置
         initializeGlobalConfig();
+        if (!com.hzmct.androidpc.BuildConfig.INITIAL_API_URL.isEmpty()) {
+            com.hzmct.androidpc.common.network.NetworkConfig.getInstance(this);
+        }
         
         // 初始化NFC登录服务
         initializeNFCService();
@@ -82,7 +85,7 @@ public class AndroidPCApplication extends Application {
         registerActivityLifecycleCallbacks(services);
         if (android.os.Build.VERSION.SDK_INT < 31) services.startCoreServices(this);
 
-        // 启动内网定期自更新检查（Root 设备静默升级，无 Root 自动跳过不打扰）
+        // 后台只查询内网签名清单，下载和安装分别由用户确认
         try {
             com.hzmct.androidpc.common.update.AppUpdateManager.getInstance(this).startPeriodicCheck();
         } catch (Throwable t) {
@@ -193,7 +196,12 @@ public class AndroidPCApplication extends Application {
 
             // 优先从加密SP读取并迁移旧值
             SharedPreferences sp = SecurePrefs.get(this, "MqttClientPrefs");
-            String brokerUrl = sp.getString("broker_url", "tcp://broker.emqx.io:1883");
+            String initial = com.hzmct.androidpc.BuildConfig.INITIAL_MQTT_URL;
+            if (!initial.isEmpty() && !sp.contains("broker_url")) {
+                // Recreate only the endpoint using this installation's encrypted preferences.
+                sp.edit().putString("broker_url", initial).apply();
+            }
+            String brokerUrl = sp.getString("broker_url", SimpleMqttClientManager.defaultBrokerUrl());
             String username = sp.getString("username", "");
             String password = sp.getString("password", "");
             String clientId = sp.getString("client_id", "");

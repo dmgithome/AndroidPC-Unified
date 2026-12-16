@@ -4,6 +4,9 @@ import com.pda.hcw.rfid.EpcFormatter;
 import android.content.Context;
 
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import com.hzmct.androidpc.common.network.NetworkConfig;
 import com.hzmct.androidpc.rfid.network.model.StockResult;
@@ -24,7 +27,11 @@ import okhttp3.Response;
 
 public class StockApiClient {
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
-    private static final String API = "/api/stock/getConsumeOrReturnConsumablesByBarcode";
+    private static final String API = "/api/gate/stock-status";
+    private static final int MAX_BATCH = 500;
+    private static final String[] GROUPS = {
+        "takenList", "inStockList", "notInStockList", "consumedList", "usedReturnList"
+    };
 
     private final OkHttpClient http;
     private final NetworkConfig netCfg;
@@ -32,8 +39,8 @@ public class StockApiClient {
     public StockApiClient(Context ctx) {
         Context context = ctx.getApplicationContext();
         this.netCfg = NetworkConfig.getInstance(context);
-        // 业务接口需要携带鉴权头
-        this.http = HttpClientProvider.getInstance(context).get(true);
+        // 后台监测不依赖操作员会话。只调用门禁状态接口，不向它发送登录令牌。
+        this.http = HttpClientProvider.getInstance(context).get(false);
     }
 
     public StockResult queryByBarcode(String rfid) throws IOException, JSONException {
@@ -46,13 +53,34 @@ public class StockApiClient {
 
     public BatchResult queryByBarcodes(String[] barcodes) throws IOException, JSONException {
         String url = netCfg.getFullApiUrl(API);
-        JSONObject bodyObj = new JSONObject();
-        Set<String> requested = new HashSet<>();
+        Set<String> requested = new LinkedHashSet<>();
         if (barcodes != null) {
             for (String barcode : barcodes) {
                 if (barcode != null && !barcode.isEmpty()) requested.add(EpcFormatter.normalizeOnReceive(barcode));
             }
         }
+        if (requested.isEmpty()) throw new IOException("本批没有有效 RFID");
+        if (requested.size() <= MAX_BATCH) return queryPage(url, requested);
+
+        // 大批次全部校验完成后再作一次判断，任一分段失败时不使用部分结果。
+        List<String> tags = new ArrayList<>(requested);
+        JSONObject merged = new JSONObject();
+        for (String group : GROUPS) merged.put(group, new JSONArray());
+        for (int start = 0; start < tags.size(); start += MAX_BATCH) {
+            int end = Math.min(tags.size(), start + MAX_BATCH);
+            BatchResult page = queryPage(url, new LinkedHashSet<>(tags.subList(start, end)));
+            JSONObject groups = new JSONObject(page.rawJson).getJSONObject("data");
+            for (String group : GROUPS) {
+                JSONArray source = groups.getJSONArray(group);
+                JSONArray target = merged.getJSONArray(group);
+                for (int i = 0; i < source.length(); i++) target.put(source.get(i));
+            }
+        }
+        return parseBatch(new JSONObject().put("status", 200).put("data", merged).toString(), requested);
+    }
+
+    private BatchResult queryPage(String url, Set<String> requested) throws IOException, JSONException {
+        JSONObject bodyObj = new JSONObject();
         bodyObj.put("dataList", new JSONArray(requested));
         RequestBody body = RequestBody.create(bodyObj.toString(), JSON);
 
@@ -115,7 +143,7 @@ public class StockApiClient {
             if (!(value instanceof String) || ((String) value).isEmpty()) {
                 throw new JSONException("库存响应缺少标签编号");
             }
-            group.add((String) value);
+            if (!group.add((String) value)) throw new JSONException("库存响应重复标签");
         }
     }
 }

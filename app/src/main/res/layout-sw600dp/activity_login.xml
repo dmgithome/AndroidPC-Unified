@@ -72,13 +72,7 @@
                     android:textSize="@dimen/uiv2_display_32"
                     android:textStyle="bold" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/app_version"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="@dimen/uiv2_body_14"
-                    android:layout_marginTop="@dimen/spacing_medium" />
+                <include layout="@layout/app_update_entry" />
 
             </LinearLayout>
 
@@ -222,15 +216,8 @@
 
                 </LinearLayout>
 
-                <!-- 版本信息 -->
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_xxlarge"
-                    android:text="@string/version_info"
-                    android:textColor="@color/text_tertiary"
-                    android:textSize="@dimen/uiv2_body_14"
-                    android:textAlignment="center" />
+
+
 
             </LinearLayout>
 

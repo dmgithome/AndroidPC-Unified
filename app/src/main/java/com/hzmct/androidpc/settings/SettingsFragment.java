@@ -14,6 +14,8 @@ import androidx.preference.SeekBarPreference;
 import androidx.preference.SwitchPreferenceCompat;
 
 import com.hzmct.androidpc.R;
+import com.hzmct.androidpc.common.update.AppUpdateManager;
+import com.hzmct.androidpc.common.update.UpdatePanel;
 
 public class SettingsFragment extends PreferenceFragmentCompat {
     @Override
@@ -28,25 +30,12 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         Preference openSystem = findPreference("open_system_settings");
         if (openSystem != null) openSystem.setOnPreferenceClickListener(p -> { startActivity(new android.content.Intent(requireContext(), SettingsNoDialogActivity.class)); return true; });
 
-        // 版本展示与内网自更新
-        com.hzmct.androidpc.common.update.AppUpdateManager updateMgr =
-                com.hzmct.androidpc.common.update.AppUpdateManager.getInstance(ctx);
         Preference checkUpdate = findPreference("check_app_update");
         if (checkUpdate != null) {
-            String lastResult = updateMgr.getLastInstallResult();
-            checkUpdate.setSummary("当前版本 v" + updateMgr.getCurrentVersionName()
-                    + " (code " + updateMgr.getCurrentVersionCode() + ") · 点击检查内网更新"
-                    + (lastResult.isEmpty() ? "" : "\n" + lastResult));
+            AppUpdateManager.getInstance(ctx).status().observe(this,
+                    state -> checkUpdate.setSummary(UpdatePanel.label(ctx, state)));
             checkUpdate.setOnPreferenceClickListener(p -> {
-                triggerManualUpdateCheck(updateMgr, checkUpdate);
-                return true;
-            });
-        }
-        SwitchPreferenceCompat silentSwitch = findPreference("auto_silent_update");
-        if (silentSwitch != null) {
-            silentSwitch.setChecked(updateMgr.isAutoSilentEnabled());
-            silentSwitch.setOnPreferenceChangeListener((p, v) -> {
-                updateMgr.setAutoSilentEnabled(Boolean.TRUE.equals(v));
+                UpdatePanel.show(requireActivity());
                 return true;
             });
         }
@@ -159,98 +148,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 });
             } catch (Throwable ignore) {}
         }
-    }
-
-    private void triggerManualUpdateCheck(
-            com.hzmct.androidpc.common.update.AppUpdateManager updateMgr,
-            Preference checkUpdatePref
-    ) {
-        if (!isAdded()) return;
-        Context ctx = requireContext();
-        checkUpdatePref.setSummary("正在检查内网更新...");
-        updateMgr.checkForUpdate(new com.hzmct.androidpc.common.update.AppUpdateManager.CheckCallback() {
-            @Override
-            public void onUpdateAvailable(com.hzmct.androidpc.common.update.AppUpdateManager.UpdateManifest manifest) {
-                if (!isAdded()) return;
-                checkUpdatePref.setSummary("发现新版本 v" + manifest.versionName + " (code " + manifest.versionCode + ")");
-                StringBuilder msg = new StringBuilder();
-                msg.append("当前版本: v").append(updateMgr.getCurrentVersionName())
-                        .append(" (").append(updateMgr.getCurrentVersionCode()).append(")\n");
-                msg.append("最新版本: v").append(manifest.versionName)
-                        .append(" (").append(manifest.versionCode).append(")");
-                if (manifest.notes != null && !manifest.notes.trim().isEmpty()) {
-                    msg.append("\n\n更新说明:\n").append(manifest.notes.trim());
-                }
-                new androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                        .setTitle("发现新版本")
-                        .setMessage(msg.toString())
-                        .setPositiveButton("立即更新", (d, w) -> startDownloadAndInstall(updateMgr, checkUpdatePref, manifest))
-                        .setNegativeButton("稍后", null)
-                        .show();
-            }
-
-            @Override
-            public void onUpToDate(String currentVersionName, long currentVersionCode) {
-                if (!isAdded()) return;
-                checkUpdatePref.setSummary("当前已是最新版本 v" + currentVersionName + " (code " + currentVersionCode + ")");
-                android.widget.Toast.makeText(ctx, "当前已是最新版本", android.widget.Toast.LENGTH_SHORT).show();
-            }
-
-            @Override
-            public void onError(String message) {
-                if (!isAdded()) return;
-                checkUpdatePref.setSummary("当前版本 v" + updateMgr.getCurrentVersionName()
-                        + " (code " + updateMgr.getCurrentVersionCode() + ") · 检查失败");
-                android.widget.Toast.makeText(ctx, message, android.widget.Toast.LENGTH_LONG).show();
-            }
-        });
-    }
-
-    private void startDownloadAndInstall(
-            com.hzmct.androidpc.common.update.AppUpdateManager updateMgr,
-            Preference checkUpdatePref,
-            com.hzmct.androidpc.common.update.AppUpdateManager.UpdateManifest manifest
-    ) {
-        if (!isAdded()) return;
-        Context ctx = requireContext();
-        checkUpdatePref.setSummary("正在下载 v" + manifest.versionName + " (0%)...");
-        updateMgr.downloadAndInstall(manifest, true, new com.hzmct.androidpc.common.update.AppUpdateManager.DownloadInstallCallback() {
-            @Override
-            public void onProgress(int percent, long downloadedBytes, long totalBytes) {
-                if (!isAdded()) return;
-                checkUpdatePref.setSummary("正在下载 v" + manifest.versionName + " (" + percent + "%)...");
-            }
-
-            @Override
-            public void onSilentInstallConfirmed() {
-                if (!isAdded()) return;
-                checkUpdatePref.setSummary("已确认安装新版本");
-                android.widget.Toast.makeText(ctx, "已确认安装新版本", android.widget.Toast.LENGTH_LONG).show();
-            }
-
-            @Override
-            public void onPromptInstall(java.io.File apkFile, boolean needsPermissionSetting) {
-                if (!isAdded()) return;
-                checkUpdatePref.setSummary("新版本已下载完成，等待安装确认");
-                if (needsPermissionSetting) {
-                    new androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                            .setTitle("需要开启安装权限")
-                            .setMessage("首次应用内升级需要开启「允许安装未知应用」权限，开启后返回再次点击安装即可。")
-                            .setPositiveButton("去开启", (d, w) -> updateMgr.launchSystemInstaller(requireContext(), apkFile))
-                            .setNegativeButton("取消", null)
-                            .show();
-                } else {
-                    updateMgr.launchSystemInstaller(requireContext(), apkFile);
-                }
-            }
-
-            @Override
-            public void onError(String message) {
-                if (!isAdded()) return;
-                checkUpdatePref.setSummary("更新失败: " + message);
-                android.widget.Toast.makeText(ctx, message, android.widget.Toast.LENGTH_LONG).show();
-            }
-        });
     }
 
     private int parseInt(Object v, int def) {

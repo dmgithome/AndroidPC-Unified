@@ -20,6 +20,20 @@ android {
     compileSdk 34
 
     defaultConfig {
+        // Optional first-install endpoints. Device IDs and credentials stay outside the APK.
+        def endpoint = { String variable, List schemes ->
+            def raw = (System.getenv(variable) ?: '').trim()
+            if (!raw) return '""'
+            def uri = new URI(raw)
+            if (!schemes.contains(uri.scheme) || !uri.host || uri.userInfo != null ||
+                uri.port < 1 || uri.port > 65535 || uri.rawQuery != null ||
+                uri.rawFragment != null || !(uri.rawPath in ['', '/'])) {
+                throw new GradleException("Invalid ${variable}: expected scheme://host:port")
+            }
+            return '"' + uri.scheme + '://' + uri.host + ':' + uri.port + '"'
+        }
+        buildConfigField 'String', 'INITIAL_API_URL', endpoint('HCW_INITIAL_API_URL', ['http', 'https'])
+        buildConfigField 'String', 'INITIAL_MQTT_URL', endpoint('HCW_INITIAL_MQTT_URL', ['tcp', 'ssl'])
         def updateKey = (System.getenv('UPDATE_PUBLIC_KEY') ?: '').trim()
         if (!(updateKey ==~ /[A-Za-z0-9+\/=]*/)) throw new GradleException('UPDATE_PUBLIC_KEY must be Base64 SPKI')
         buildConfigField 'String', 'UPDATE_PUBLIC_KEY', '"' + updateKey + '"'
@@ -30,6 +44,7 @@ android {
         def resolvedVersionName = System.getenv('APP_VERSION_NAME') ?: '1.0.0'
         versionCode resolvedVersionCode
         versionName resolvedVersionName
+        resValue 'string', 'app_version', resolvedVersionName
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         

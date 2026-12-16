@@ -1,0 +1,3 @@
+<resources>
+    <string name="installed_release_notes">通道门按本批 RFID 查询库存状态，无需登录。\n操作员超时退出后仍可查询。原有操作权限及设备配置不变。\n请先确认后台已支持门禁状态查询，再安装此版本。</string>
+</resources>

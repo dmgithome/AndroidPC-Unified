@@ -70,6 +70,11 @@ public class SimpleMqttClientManager {
         void onUnsubscribeSuccess(String topic);
     }
     
+    public static String defaultBrokerUrl() {
+        String initial = com.hzmct.androidpc.BuildConfig.INITIAL_MQTT_URL;
+        return initial.isEmpty() ? "tcp://broker.emqx.io:1883" : initial;
+    }
+
     public SimpleMqttClientManager(MqttCallback callback) {
         this(callback, null);
     }
@@ -82,7 +87,7 @@ public class SimpleMqttClientManager {
         this.clientId = generateValidClientId();
         
         // 设置默认配置
-        this.brokerUrl = "tcp://broker.emqx.io:1883";
+        this.brokerUrl = defaultBrokerUrl();
         this.username = "";
         this.password = "";
         this.useAuth = false;

@@ -1,35 +1,26 @@
 package com.hzmct.androidpc.common.update;
 
 import android.content.Context;
-import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
 import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.FileProvider;
 
-import com.hzmct.androidpc.common.log.AppLog;
 import com.hzmct.androidpc.common.network.HttpClientProvider;
 import com.hzmct.androidpc.common.network.NetworkConfig;
 
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.security.MessageDigest;
 import java.util.Locale;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -40,42 +31,13 @@ import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 
-/**
- * 纯内网应用自更新管理器（AndroidPC-Unified）
- *
- * 更新源约定：<apiBaseUrl>/updates/androidpc/latest.json
- * 安装策略：
- * - 具备 Root 权限且开启自动静默升级时，采用流式 `pm install -r -S` 静默覆盖安装并自动拉起；
- * - 否则自动回退为标准 Android FileProvider 安装确认流程。
- */
-public class AppUpdateManager {
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
 
-    private static final String TAG = "AppUpdateManager";
+/** 内网更新按检查、下载、确认安装分段执行。 */
+public final class AppUpdateManager {
     private static final String UPDATE_BASE_PATH = "updates/androidpc";
     private static final String MANIFEST_FILE = "latest.json";
-    private static final String PREFS_NAME = "app_update_prefs";
-    private static final String KEY_AUTO_SILENT = "auto_silent_update";
-    private static final String KEY_PENDING_VERSION = "pending_install_version";
-    private static final String KEY_LAST_RESULT = "last_install_result";
-    private static final long INITIAL_DELAY_SECONDS = 45L;
-    private static final long PERIOD_HOURS = 2L;
-
-    private static volatile AppUpdateManager instance;
-
-    private final Context appContext;
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final ExecutorService workerExecutor = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "androidpc-updater");
-        t.setDaemon(true);
-        return t;
-    });
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "androidpc-updater-timer");
-        t.setDaemon(true);
-        return t;
-    });
-    private final AtomicBoolean periodicStarted = new AtomicBoolean(false);
-    private final AtomicBoolean taskRunning = new AtomicBoolean(false);
 
     public static class UpdateManifest {
         public final String app;
@@ -111,19 +73,6 @@ public class AppUpdateManager {
         }
     }
 
-    public interface CheckCallback {
-        void onUpdateAvailable(@NonNull UpdateManifest manifest);
-        void onUpToDate(@NonNull String currentVersionName, long currentVersionCode);
-        void onError(@NonNull String message);
-    }
-
-    public interface DownloadInstallCallback {
-        void onProgress(int percent, long downloadedBytes, long totalBytes);
-        void onSilentInstallConfirmed();
-        void onPromptInstall(@NonNull File apkFile, boolean needsPermissionSetting);
-        void onError(@NonNull String message);
-    }
-
     private AppUpdateManager(Context context) {
         this.appContext = context.getApplicationContext();
     }
@@ -137,16 +86,6 @@ public class AppUpdateManager {
             }
         }
         return instance;
-    }
-
-    public boolean isAutoSilentEnabled() {
-        SharedPreferences sp = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        return sp.getBoolean(KEY_AUTO_SILENT, false);
-    }
-
-    public void setAutoSilentEnabled(boolean enabled) {
-        SharedPreferences sp = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        sp.edit().putBoolean(KEY_AUTO_SILENT, enabled).apply();
     }
 
     public long getCurrentVersionCode() {
@@ -185,153 +124,148 @@ public class AppUpdateManager {
         return NetworkConfig.getInstance(appContext).getFullApiUrl(UPDATE_BASE_PATH + "/" + file);
     }
 
-    /**
-     * 启动后台定期静默检查（延迟 45 秒首次检查，此后每 2 小时检查一次）
-     */
+    public enum Stage { IDLE, CHECKING, CURRENT, AVAILABLE, DOWNLOADING, READY, VERIFYING, ERROR }
+
+    public static final class Status {
+        public final Stage stage;
+        @Nullable public final UpdateManifest manifest;
+        public final String message;
+        public final int progress;
+
+        Status(Stage stage, @Nullable UpdateManifest manifest, String message, int progress) {
+            this.stage = stage;
+            this.manifest = manifest;
+            this.message = message;
+            this.progress = progress;
+        }
+
+        boolean busy() {
+            return stage == Stage.CHECKING || stage == Stage.DOWNLOADING || stage == Stage.VERIFYING;
+        }
+    }
+
+    private final MutableLiveData<Status> status = new MutableLiveData<>(
+            new Status(Stage.IDLE, null, "", 0));
+    private final AtomicBoolean scheduled = new AtomicBoolean();
+    private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
+    private final Context appContext;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private static volatile AppUpdateManager instance;
+    private String checkedUrl;
+
+    public LiveData<Status> status() { return status; }
+
+    public String version() {
+        return "v" + getCurrentVersionName() + " (" + getCurrentVersionCode() + ")";
+    }
+
     public void startPeriodicCheck() {
-        if (!periodicStarted.compareAndSet(false, true)) {
-            return;
-        }
-        // 覆盖安装通常会结束旧进程。新进程从 PackageManager 核对实际结果。
-        workerExecutor.execute(this::reconcileInstall);
-        scheduler.scheduleWithFixedDelay(() -> {
-            try {
-                runBackgroundSilentCheck();
-            } catch (Throwable t) {
-                AppLog.w(TAG, "Background update check failed: " + t.getMessage());
-            }
-        }, INITIAL_DELAY_SECONDS, TimeUnit.HOURS.toSeconds(PERIOD_HOURS), TimeUnit.SECONDS);
-        AppLog.i(TAG, "Intranet periodic update checker scheduled");
-    }
-
-    private void runBackgroundSilentCheck() {
-        if (!isAutoSilentEnabled()) {
-            return;
-        }
-        String manifestUrl = getManifestUrl();
-        if (TextUtils.isEmpty(manifestUrl)) {
-            return;
-        }
-        if (!taskRunning.compareAndSet(false, true)) {
-            return;
-        }
-        try {
-            UpdateManifest manifest = fetchManifestSync(manifestUrl);
-            long currentCode = getCurrentVersionCode();
-            if (manifest.versionCode <= currentCode) {
-                return;
-            }
-            if (!canRunRootSu()) {
-                AppLog.i(TAG, "New version found (" + manifest.versionName + "/" + manifest.versionCode
-                        + "), but root su unavailable; wait for manual update in Settings.");
-                return;
-            }
-            AppLog.i(TAG, "Background silent update triggered: " + currentCode + " -> " + manifest.versionCode);
-            File apkFile = downloadAndVerifySync(manifest, null);
-            if (!isAutoSilentEnabled()) return;
-            boolean launched = triggerRootSilentInstall(apkFile, manifest.versionCode);
-            if (!launched) {
-                AppLog.w(TAG, "Root silent install failed for " + apkFile.getAbsolutePath());
-            }
-        } catch (Throwable t) {
-            AppLog.w(TAG, "Silent update check skipped: " + t.getMessage());
-        } finally {
-            taskRunning.set(false);
+        if (scheduled.compareAndSet(false, true)) {
+            worker.scheduleWithFixedDelay(() -> post(this::checkForUpdate), 8, 7200, TimeUnit.SECONDS);
         }
     }
 
-    /**
-     * 手动检查内网更新（设置页调用）
-     */
-    public void checkForUpdate(@NonNull CheckCallback callback) {
-        String manifestUrl = getManifestUrl();
-        if (TextUtils.isEmpty(manifestUrl)) {
-            post(() -> callback.onError("请先在「网络配置」中设置后端服务器地址"));
+    /** 定时任务只检查签名清单。设备即使保留旧升级偏好也不会自行下载或安装。 */
+    public void checkForUpdate() {
+        Status before = status.getValue();
+        if (before != null && before.busy()) return;
+        String url = getManifestUrl();
+        if (TextUtils.isEmpty(url)) {
+            fail("请先设置 API 服务器地址");
             return;
         }
-        if (!taskRunning.compareAndSet(false, true)) {
-            post(() -> callback.onError("已有更新任务正在进行，请稍候"));
-            return;
-        }
-        workerExecutor.execute(() -> {
+        status.setValue(new Status(Stage.CHECKING, before == null ? null : before.manifest, "正在检查更新…", 0));
+        worker.execute(() -> {
             try {
-                UpdateManifest manifest = fetchManifestSync(manifestUrl);
-                long currentCode = getCurrentVersionCode();
-                String currentName = getCurrentVersionName();
-                if (manifest.versionCode > currentCode) {
-                    post(() -> callback.onUpdateAvailable(manifest));
-                } else {
-                    post(() -> callback.onUpToDate(currentName, currentCode));
-                }
-            } catch (Throwable t) {
-                String msg = t.getMessage() != null ? t.getMessage() : "未知错误";
-                post(() -> callback.onError("检查更新失败: " + msg));
-            } finally {
-                taskRunning.set(false);
-            }
-        });
-    }
-
-    /**
-     * 下载校验并安装指定版本
-     */
-    public void downloadAndInstall(
-            @NonNull UpdateManifest manifest,
-            boolean trySilentIfRoot,
-            @NonNull DownloadInstallCallback callback
-    ) {
-        if (!taskRunning.compareAndSet(false, true)) {
-            post(() -> callback.onError("已有更新任务正在进行，请稍候"));
-            return;
-        }
-        workerExecutor.execute(() -> {
-            try {
-                File apkFile = downloadAndVerifySync(manifest, callback);
-                if (trySilentIfRoot && isAutoSilentEnabled() && canRunRootSu()) {
-                    boolean ok = triggerRootSilentInstall(apkFile, manifest.versionCode);
-                    if (ok) {
-                        post(callback::onSilentInstallConfirmed);
+                UpdateManifest next = fetchManifestSync(url);
+                long current = getCurrentVersionCode();
+                boolean newer = next.versionCode > current;
+                boolean downloaded = newer && verifiedFile(next) != null;
+                post(() -> {
+                    if (!url.equals(getManifestUrl())) {
+                        fail("服务器地址已变化，请重新检查");
                         return;
                     }
-                    AppLog.w(TAG, "Silent install unavailable, falling back to system installer");
-                }
-                boolean needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                        && !appContext.getPackageManager().canRequestPackageInstalls();
-                post(() -> callback.onPromptInstall(apkFile, needsPermission));
-            } catch (Throwable t) {
-                String msg = t.getMessage() != null ? t.getMessage() : "未知错误";
-                post(() -> callback.onError("更新失败: " + msg));
-            } finally {
-                taskRunning.set(false);
+                    checkedUrl = url;
+                    Stage stage = !newer ? Stage.CURRENT : downloaded ? Stage.READY : Stage.AVAILABLE;
+                    status.setValue(new Status(stage, next.versionCode >= current ? next : null,
+                            newer ? "" : "已是最新版本", 0));
+                });
+            } catch (Exception e) {
+                post(() -> fail("检查更新失败，请重试。 " + e.getMessage()));
             }
         });
     }
 
-    /**
-     * 唤起系统安装器（或首次引导开启未知来源安装权限）
-     */
-    public boolean launchSystemInstaller(@NonNull Context context, @NonNull File apkFile) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                && !context.getPackageManager().canRequestPackageInstalls()) {
-            Intent permIntent = new Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:" + context.getPackageName())
-            );
-            permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(permIntent);
-            return false;
-        }
-        Uri apkUri = FileProvider.getUriForFile(
-                context,
-                context.getPackageName() + ".fileprovider",
-                apkFile
-        );
-        Intent installIntent = new Intent(Intent.ACTION_VIEW);
-        installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
-        installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        context.startActivity(installIntent);
-        return true;
+    private void fail(String message) {
+        status.setValue(new Status(Stage.ERROR, null, message, 0));
     }
+
+    @Nullable private File verifiedFile(UpdateManifest manifest) throws Exception {
+        File file = new File(getUpdatesDir(), "androidpc-" + manifest.versionCode + ".apk");
+        if (!file.isFile() || file.length() != manifest.size || !manifest.sha256.equals(computeSha256(file))) return null;
+        UpdateVerifier.verifyApk(appContext, file, manifest);
+        return file;
+    }
+
+    private void verifyChoice(String url, UpdateManifest choice) throws Exception {
+        if (url == null || !url.equals(getManifestUrl())) throw new IllegalStateException("服务器已切换，请重新检查");
+        UpdateManifest latest = fetchManifestSync(url);
+        if (!url.equals(getManifestUrl()) || latest.versionCode <= getCurrentVersionCode()
+                || latest.versionCode != choice.versionCode || !latest.versionName.equals(choice.versionName)
+                || !latest.sha256.equals(choice.sha256) || latest.size != choice.size || !latest.file.equals(choice.file)
+                || !latest.notes.equals(choice.notes) || !latest.publishedAt.equals(choice.publishedAt)
+                || latest.force != choice.force) {
+            throw new SecurityException("更新已变化，请重新查看版本和说明");
+        }
+    }
+
+    public void download(Status choice) {
+        if (choice != status.getValue() || choice.stage != Stage.AVAILABLE || choice.manifest == null) return;
+        final String url = checkedUrl;
+        final UpdateManifest selected = choice.manifest;
+        status.setValue(new Status(Stage.DOWNLOADING, selected, "正在连接更新服务…", 0));
+        worker.execute(() -> {
+            try {
+                verifyChoice(url, selected);
+                downloadAndVerifySync(selected, (percent, bytes, total) -> status.setValue(
+                        new Status(Stage.DOWNLOADING, selected, percent == 100 ? "正在校验安装包…" : "正在下载 " + percent + "%", percent)));
+                post(() -> {
+                    if (!url.equals(getManifestUrl())) fail("服务器已切换，请重新检查");
+                    else status.setValue(new Status(Stage.READY, selected, "", 100));
+                });
+            } catch (Exception e) {
+                post(() -> fail("下载或校验失败。 " + e.getMessage()));
+            }
+        });
+    }
+
+    /** 只能从用户点击安装的回调进入。校验期间离开当前界面时不得拉起安装器。 */
+    public void confirmInstall(Status choice, InstallAction action) {
+        if (choice != status.getValue() || choice.stage != Stage.READY || choice.manifest == null) return;
+        final String url = checkedUrl;
+        status.setValue(new Status(Stage.VERIFYING, choice.manifest, "正在复核版本和签名…", 100));
+        worker.execute(() -> {
+            try {
+                verifyChoice(url, choice.manifest);
+                File apk = verifiedFile(choice.manifest);
+                if (apk == null) throw new SecurityException("本地安装包已变化，请重新下载");
+                post(() -> {
+                    if (!url.equals(getManifestUrl())) {
+                        fail("服务器已切换，请重新检查");
+                        return;
+                    }
+                    status.setValue(choice);
+                    action.openInstaller(apk);
+                });
+            } catch (Exception e) {
+                post(() -> fail("安装已暂停。 " + e.getMessage()));
+            }
+        });
+    }
+
+    public interface InstallAction { void openInstaller(File verified); }
+    private interface DownloadCallback { void onProgress(int percent, long downloadedBytes, long totalBytes); }
 
     private UpdateManifest fetchManifestSync(String manifestUrl) throws Exception {
         String urlWithTs = manifestUrl + (manifestUrl.contains("?") ? "&" : "?") + "t=" + System.currentTimeMillis();
@@ -367,7 +301,7 @@ public class AppUpdateManager {
 
     private File downloadAndVerifySync(
             @NonNull UpdateManifest manifest,
-            @Nullable DownloadInstallCallback callback
+            @Nullable DownloadCallback callback
     ) throws Exception {
         File updatesDir = getUpdatesDir();
         cleanupOldApks(updatesDir);
@@ -477,84 +411,6 @@ public class AppUpdateManager {
                 f.delete();
             }
         }
-    }
-
-    /**
-     * 检测设备是否具备 Root su 执行能力（仅做只读 id 检查）
-     */
-    public boolean canRunRootSu() {
-        File su1 = new File("/system/xbin/su");
-        File su2 = new File("/system/bin/su");
-        if (!su1.exists() && !su2.exists()) {
-            return false;
-        }
-        Process process = null;
-        try {
-            process = new ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start();
-            boolean finished = process.waitFor(3, TimeUnit.SECONDS);
-            if (!finished) {
-                process.destroy();
-                return false;
-            }
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                String line = reader.readLine();
-                return process.exitValue() == 0 && line != null && line.contains("uid=0");
-            }
-        } catch (Throwable t) {
-            return false;
-        } finally {
-            if (process != null) {
-                try { process.destroy(); } catch (Throwable ignored) {}
-            }
-        }
-    }
-
-    public String getLastInstallResult() {
-        return appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_LAST_RESULT, "");
-    }
-
-    private boolean reconcileInstall() {
-        SharedPreferences state = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        long expected = state.getLong(KEY_PENDING_VERSION, 0);
-        if (expected == 0) return false;
-        long installed = getCurrentVersionCode();
-        boolean confirmed = expected == installed;
-        String result = confirmed ? "已确认升级至 " + installed
-                : "静默升级未确认，目标 " + expected + "，当前 " + installed;
-        state.edit().remove(KEY_PENDING_VERSION).putString(KEY_LAST_RESULT, result).commit();
-        AppLog.i(TAG, result);
-        return confirmed;
-    }
-
-    private boolean triggerRootSilentInstall(@NonNull File apkFile, long target) throws Exception {
-        SharedPreferences state = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        if (!state.edit().putLong(KEY_PENDING_VERSION, target)
-                .putString(KEY_LAST_RESULT, "等待确认升级至 " + target).commit()) {
-            throw new IllegalStateException("无法保存升级状态");
-        }
-
-        // 前台等待实际安装命令。安装成功导致进程被替换时由新进程确认。
-        String path = apkFile.getAbsolutePath().replace("'", "'\\''");
-        String cmd = "cat '" + path + "' | pm install -r -S " + apkFile.length()
-                + " >/dev/null 2>&1 && am start -n " + appContext.getPackageName()
-                + "/.login.SplashLoginActivity >/dev/null 2>&1";
-        Process proc;
-        try {
-            proc = new ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start();
-        } catch (java.io.IOException e) {
-            reconcileInstall();
-            AppLog.w(TAG, "无法启动静默安装", e);
-            return false;
-        }
-        if (!proc.waitFor(120, TimeUnit.SECONDS)) {
-            proc.destroy();
-            if (reconcileInstall()) return true;
-            throw new IllegalStateException("静默安装超时，请核对当前版本");
-        }
-        int exitCode = proc.exitValue();
-        boolean confirmed = reconcileInstall();
-        if (!confirmed) AppLog.w(TAG, "静默安装未生效，退出码 " + exitCode);
-        return confirmed;
     }
 
     private static String computeSha256(File file) throws Exception {

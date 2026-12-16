@@ -40,4 +40,23 @@ public class StockBatchTest {
         duplicate.getJSONObject("data").getJSONArray("consumedList").put(new JSONObject().put("rfid","B"));
         try { StockApiClient.parseBatch(duplicate.toString(),expected); fail(); } catch (JSONException expectedFailure) {}
     }
+
+    @Test public void unknownAndRepeatedLabelsCannotProduceAReturn() throws Exception {
+        HashSet<String> expected = new HashSet<>(Arrays.asList("A","B"));
+        JSONObject missing = new JSONObject(data("notInStockList"));
+        missing.getJSONObject("data").put("notInStockList",new JSONArray().put("B"));
+        assertEquals(Action.UNKNOWN, StockApiClient.parseBatch(missing.toString(),expected).action());
+
+        JSONObject repeated = new JSONObject(data("takenList"));
+        repeated.getJSONObject("data").getJSONArray("takenList").put(new JSONObject().put("rfid","B"));
+        try { StockApiClient.parseBatch(repeated.toString(),expected); fail(); } catch (JSONException expectedFailure) {}
+
+        JSONObject extra = new JSONObject(data("takenList"));
+        extra.getJSONObject("data").getJSONArray("notInStockList").put("C");
+        try { StockApiClient.parseBatch(extra.toString(),expected); fail(); } catch (JSONException expectedFailure) {}
+
+        JSONObject absent = new JSONObject(data("takenList"));
+        absent.getJSONObject("data").remove("consumedList");
+        try { StockApiClient.parseBatch(absent.toString(),expected); fail(); } catch (JSONException expectedFailure) {}
+    }
 }
