@@ -125,6 +125,54 @@ public class StockApiClient {
     }
 
 
+    /** 门禁返回的非敏感耗材基础信息（名称/规格/编码/厂家/单位/批号，均可选）。 */
+    public static class ConsumableMeta {
+        public final String rfid;
+        public final String name;
+        public final String spec;
+        public final String code;
+        public final String manufacturer;
+        public final String unit;
+        public final String batch;
+
+        public ConsumableMeta(String rfid, String name, String spec, String code,
+                              String manufacturer, String unit, String batch) {
+            this.rfid = rfid == null ? "" : rfid;
+            this.name = name == null ? "" : name.trim();
+            this.spec = spec == null ? "" : spec.trim();
+            this.code = code == null ? "" : code.trim();
+            this.manufacturer = manufacturer == null ? "" : manufacturer.trim();
+            this.unit = unit == null ? "" : unit.trim();
+            this.batch = batch == null ? "" : batch.trim();
+        }
+
+        public boolean hasDisplayInfo() {
+            return !name.isEmpty() || !spec.isEmpty() || !code.isEmpty() || !manufacturer.isEmpty();
+        }
+
+        public static ConsumableMeta fromJson(JSONObject o, String fallbackRfid) {
+            if (o == null) return null;
+            String rfid = o.optString("rfid", fallbackRfid == null ? "" : fallbackRfid);
+            String name = firstNonEmpty(o, "name", "commonName", "consumableName");
+            String spec = firstNonEmpty(o, "spec", "specification", "specifiacation");
+            String code = firstNonEmpty(o, "code", "subCode", "productCode");
+            String manufacturer = firstNonEmpty(o, "manufacturer", "factory");
+            String unit = firstNonEmpty(o, "unit");
+            String batch = firstNonEmpty(o, "batch", "batchNumber");
+            return new ConsumableMeta(rfid, name, spec, code, manufacturer, unit, batch);
+        }
+
+        private static String firstNonEmpty(JSONObject o, String... keys) {
+            for (String k : keys) {
+                String v = o.optString(k, "");
+                if (v != null && !v.trim().isEmpty() && !"null".equalsIgnoreCase(v.trim())) {
+                    return v.trim();
+                }
+            }
+            return "";
+        }
+    }
+
     public static class BatchResult {
         public final java.util.HashSet<String> taken = new java.util.HashSet<>();       // 已取用（takenList）
         public final java.util.HashSet<String> inStock = new java.util.HashSet<>();     // 在库/未取用（inStockList）
@@ -132,6 +180,7 @@ public class StockApiClient {
         public final java.util.HashSet<String> consumed = new java.util.HashSet<>();    // 已消耗（consumedList）
         public final java.util.HashSet<String> usedReturn = new java.util.HashSet<>();  // 消耗退回（usedReturnList）
         public final java.util.HashSet<String> invalidTags = new java.util.HashSet<>(); // 端侧剥离的不合规杂标签
+        public final java.util.Map<String, ConsumableMeta> items = new java.util.HashMap<>(); // rfid -> 耗材基础信息
         public final String rawJson;
         public BatchResult(String rawJson) { this.rawJson = rawJson; }
         public StockResult.Action action() {
@@ -151,11 +200,11 @@ public class StockApiClient {
         }
         JSONObject data = root.getJSONObject("data");
         BatchResult batch = new BatchResult(json);
-        readGroup(data.getJSONArray("takenList"), batch.taken, false);
-        readGroup(data.getJSONArray("inStockList"), batch.inStock, false);
-        readGroup(data.getJSONArray("notInStockList"), batch.notInStock, true);
-        readGroup(data.getJSONArray("consumedList"), batch.consumed, false);
-        readGroup(data.getJSONArray("usedReturnList"), batch.usedReturn, false);
+        readGroup(data.getJSONArray("takenList"), batch.taken, batch.items, false);
+        readGroup(data.getJSONArray("inStockList"), batch.inStock, batch.items, false);
+        readGroup(data.getJSONArray("notInStockList"), batch.notInStock, batch.items, true);
+        readGroup(data.getJSONArray("consumedList"), batch.consumed, batch.items, false);
+        readGroup(data.getJSONArray("usedReturnList"), batch.usedReturn, batch.items, false);
         Set<String> classified = new HashSet<>();
         for (Set<String> group : java.util.Arrays.asList(batch.taken, batch.inStock, batch.notInStock,
                 batch.consumed, batch.usedReturn)) {
@@ -167,13 +216,22 @@ public class StockApiClient {
         return batch;
     }
 
-    private static void readGroup(JSONArray items, Set<String> group, boolean plain) throws JSONException {
+    private static void readGroup(JSONArray items, Set<String> group,
+                                  java.util.Map<String, ConsumableMeta> metaMap, boolean plain) throws JSONException {
         for (int i = 0; i < items.length(); i++) {
-            Object value = plain ? items.get(i) : items.getJSONObject(i).get("rfid");
+            JSONObject obj = plain ? null : items.getJSONObject(i);
+            Object value = plain ? items.get(i) : obj.get("rfid");
             if (!(value instanceof String) || ((String) value).isEmpty()) {
                 throw new JSONException("库存响应缺少标签编号");
             }
-            if (!group.add((String) value)) throw new JSONException("库存响应重复标签");
+            String rfid = (String) value;
+            if (!group.add(rfid)) throw new JSONException("库存响应重复标签");
+            if (obj != null && metaMap != null) {
+                ConsumableMeta meta = ConsumableMeta.fromJson(obj, rfid);
+                if (meta != null && meta.hasDisplayInfo()) {
+                    metaMap.put(rfid, meta);
+                }
+            }
         }
     }
 }

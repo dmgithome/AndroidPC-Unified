@@ -12,8 +12,13 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.hzmct.androidpc.R;
 import com.hzmct.androidpc.rfid.data.AbnormalLogRepository;
 import com.hzmct.androidpc.rfid.data.AbnormalRecord;
+import com.hzmct.androidpc.rfid.network.StockApiClient;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class AbnormalBatchDetailActivity extends AppCompatActivity {
     public static final String EXTRA_BATCH_ID = "batch_id";
@@ -25,12 +30,15 @@ public class AbnormalBatchDetailActivity extends AppCompatActivity {
     private long timeEnd;
     private AbnormalLogRepository repo;
     private AbnormalRecordAdapter adapter;
+    private StockApiClient stockApi;
+    private final ExecutorService lookupExecutor = Executors.newSingleThreadExecutor();
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_abnormal_batch_detail);
         repo = new AbnormalLogRepository(this);
+        stockApi = new StockApiClient(this);
 
         batchId = getIntent().getLongExtra(EXTRA_BATCH_ID, 0);
         timeStart = getIntent().getLongExtra(EXTRA_TIME_START, 0);
@@ -89,5 +97,43 @@ public class AbnormalBatchDetailActivity extends AppCompatActivity {
         // 不展示 JSON 明文
 
         adapter.setData(list);
+        enrichMissingMetadata(list);
+    }
+
+    /** 对本地未保存耗材名称/规格的历史记录，后台按 RFID 补查一次；查不到静默跳过。 */
+    private void enrichMissingMetadata(List<AbnormalRecord> records) {
+        if (records == null || records.isEmpty() || lookupExecutor.isShutdown()) return;
+        Set<String> missing = new LinkedHashSet<>();
+        for (AbnormalRecord r : records) {
+            if (r == null || r.rfid == null || r.rfid.trim().isEmpty()) continue;
+            if (AbnormalRecordAdapter.extractLocalMeta(r) == null) {
+                missing.add(r.rfid.trim());
+                if (missing.size() >= 500) break;
+            }
+        }
+        if (missing.isEmpty()) return;
+        String[] tags = missing.toArray(new String[0]);
+        try {
+            lookupExecutor.execute(() -> {
+                try {
+                    StockApiClient.BatchResult br = stockApi.queryByBarcodes(tags);
+                    if (br != null && !br.items.isEmpty()) {
+                        runOnUiThread(() -> {
+                            if (!isFinishing() && !isDestroyed()) {
+                                adapter.updateMetadata(br.items);
+                            }
+                        });
+                    }
+                } catch (Exception ignore) {
+                    // 查不到或离线时静默忽略，照常展示院内码
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignore) {}
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        lookupExecutor.shutdownNow();
     }
 }

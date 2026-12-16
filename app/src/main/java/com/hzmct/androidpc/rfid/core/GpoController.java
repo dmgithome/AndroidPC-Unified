@@ -163,7 +163,11 @@ public class GpoController {
                     }
                     @Override public void onGpoFailed(String error) {
                         Log.e(TAG, "GPOB start failed: " + error);
-                        finishAndDrain();
+                        // 回滚已置高的 portA，防止常亮
+                        client.setGpoStatus(portA, 0, new MiniRfidClient.GpoCallback() {
+                            @Override public void onGpoSuccess(int p, int s) { finishAndDrain(); }
+                            @Override public void onGpoFailed(String e2) { finishAndDrain(); }
+                        });
                     }
                 });
             }

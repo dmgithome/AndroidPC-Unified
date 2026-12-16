@@ -24,6 +24,7 @@ public class HeartbeatAlertManager {
     private final ScheduledExecutorService scheduler;
     private ScheduledFuture<?> task;
     private volatile boolean running = false;
+    private int activeVolume = -1;
     private ToneGenerator tone;
     private AudioManager audioManager;
     private AudioFocusRequest focusRequest;
@@ -37,7 +38,15 @@ public class HeartbeatAlertManager {
 
     public synchronized void updateAlertState(boolean anyOffline) {
         boolean enable = settings.isSoundEnabled() && settings.isContinuousSound();
-        if (anyOffline && enable) start(); else stop();
+        if (anyOffline && enable) {
+            int desiredVolume = Math.max(0, Math.min(100, settings.getSoundVolumePercent()));
+            if (running && desiredVolume != activeVolume) {
+                stop();
+            }
+            start();
+        } else {
+            stop();
+        }
     }
 
     public synchronized void start() {
@@ -59,6 +68,7 @@ public class HeartbeatAlertManager {
             } catch (Throwable ignore) {}
 
             int vol = Math.max(0, Math.min(100, settings.getSoundVolumePercent()));
+            activeVolume = vol;
             // 改用 MUSIC 流，兼容性更好
             tone = new ToneGenerator(AudioManager.STREAM_MUSIC, vol);
         } catch (Throwable t) {
@@ -91,7 +101,7 @@ public class HeartbeatAlertManager {
                 }
             }
         } catch (Throwable ignore) {}
-        task = null; tone = null; running = false;
+        task = null; tone = null; running = false; activeVolume = -1;
         Log.i(TAG, "Heartbeat alert stopped");
     }
 }

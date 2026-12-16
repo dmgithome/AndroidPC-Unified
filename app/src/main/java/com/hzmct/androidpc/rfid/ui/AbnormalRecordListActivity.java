@@ -21,20 +21,30 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.hzmct.androidpc.R;
 import com.hzmct.androidpc.rfid.data.AbnormalLogRepository;
 import com.hzmct.androidpc.rfid.data.AbnormalRecord;
+import com.hzmct.androidpc.rfid.network.StockApiClient;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class AbnormalRecordListActivity extends AppCompatActivity {
     private AbnormalLogRepository repo;
+    private StockApiClient stockApi;
     private AbnormalRecordAdapter recordAdapter;
     private AbnormalBatchAdapter batchAdapter;
     private boolean batchMode = true;
     private boolean onlyUnread = false;
     private final SimpleDateFormat sdf = new SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault());
+    private final ExecutorService dbExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService lookupExecutor = Executors.newSingleThreadExecutor();
+    private final AtomicLong loadGeneration = new AtomicLong(0L);
 
     // 分页相关
     private static final int PAGE_SIZE = 50; // 每页加载 50 条
@@ -51,6 +61,7 @@ public class AbnormalRecordListActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_abnormal_records);
         repo = new AbnormalLogRepository(this);
+        stockApi = new StockApiClient(this);
         repo.observeChanges(onRecordsChanged);
 
         RecyclerView rv = findViewById(R.id.rv_records);
@@ -136,7 +147,9 @@ public class AbnormalRecordListActivity extends AppCompatActivity {
      * 重置分页状态并刷新
      */
     private void resetAndRefresh() {
+        loadGeneration.incrementAndGet();
         currentPage = 0;
+        isLoading = false;
         hasMoreData = true;
         allLoadedRecords.clear();
         refresh();
@@ -146,71 +159,121 @@ public class AbnormalRecordListActivity extends AppCompatActivity {
      * 加载下一页数据
      */
     private void loadNextPage() {
-        if (isLoading || !hasMoreData || batchMode) return;
+        if (isLoading || !hasMoreData || batchMode || dbExecutor.isShutdown()) return;
 
         isLoading = true;
-        currentPage++;
+        final int targetPage = ++currentPage;
+        final long gen = loadGeneration.get();
 
-        // 在后台线程加载数据
-        new Thread(() -> {
-            List<AbnormalRecord> newRecords = repo.listPaged(currentPage, PAGE_SIZE);
+        // 在串行后台线程加载数据，通过版本号避免过期结果覆盖最新状态
+        try {
+            dbExecutor.execute(() -> {
+                List<AbnormalRecord> newRecords = repo.listPaged(targetPage, PAGE_SIZE);
 
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed() || batchMode) return;
-                if (newRecords.isEmpty()) {
-                    hasMoreData = false;
-                } else {
-                    allLoadedRecords.addAll(newRecords);
-                    recordAdapter.setData(allLoadedRecords);
-                }
-                isLoading = false;
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed() || gen != loadGeneration.get() || batchMode) {
+                        isLoading = false;
+                        return;
+                    }
+                    if (newRecords.isEmpty()) {
+                        hasMoreData = false;
+                    } else {
+                        allLoadedRecords.addAll(newRecords);
+                        recordAdapter.setData(allLoadedRecords);
+                        enrichMissingMetadata(newRecords);
+                    }
+                    isLoading = false;
+                });
             });
-        }).start();
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            isLoading = false;
+        }
     }
 
     private void refresh() {
+        if (dbExecutor.isShutdown()) return;
+        final long gen = loadGeneration.get();
         if (batchMode) {
             final boolean filterUnread = onlyUnread;
-            new Thread(() -> {
-                List<AbnormalRecord> records = repo.listAll();
-                List<com.hzmct.androidpc.rfid.data.AbnormalBatch> batches = com.hzmct.androidpc.rfid.data.BatchAggregator.group(records);
-                if (filterUnread) {
-                    List<com.hzmct.androidpc.rfid.data.AbnormalBatch> filtered = new ArrayList<>();
-                    for (com.hzmct.androidpc.rfid.data.AbnormalBatch b : batches) if (b.unreadCount > 0) filtered.add(b);
-                    batches = filtered;
-                }
-                final List<com.hzmct.androidpc.rfid.data.AbnormalBatch> finalBatches = batches;
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed() || !batchMode) return;
-                    batchAdapter.setData(finalBatches);
+            try {
+                dbExecutor.execute(() -> {
+                    List<AbnormalRecord> records = repo.listAll();
+                    List<com.hzmct.androidpc.rfid.data.AbnormalBatch> batches = com.hzmct.androidpc.rfid.data.BatchAggregator.group(records);
+                    if (filterUnread) {
+                        List<com.hzmct.androidpc.rfid.data.AbnormalBatch> filtered = new ArrayList<>();
+                        for (com.hzmct.androidpc.rfid.data.AbnormalBatch b : batches) if (b.unreadCount > 0) filtered.add(b);
+                        batches = filtered;
+                    }
+                    final List<com.hzmct.androidpc.rfid.data.AbnormalBatch> finalBatches = batches;
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed() || gen != loadGeneration.get() || !batchMode) return;
+                        batchAdapter.setData(finalBatches);
+                    });
                 });
-            }).start();
+            } catch (java.util.concurrent.RejectedExecutionException ignore) {}
         } else {
             // 记录模式：分页加载
             isLoading = true;
-            new Thread(() -> {
-                List<AbnormalRecord> firstPage = repo.listPaged(0, PAGE_SIZE);
-                int totalCount = repo.getTotalCount();
+            try {
+                dbExecutor.execute(() -> {
+                    List<AbnormalRecord> firstPage = repo.listPaged(0, PAGE_SIZE);
+                    int totalCount = repo.getTotalCount();
 
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed() || batchMode) return;
-                    allLoadedRecords.clear();
-                    allLoadedRecords.addAll(firstPage);
-                    recordAdapter.setData(allLoadedRecords);
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed() || gen != loadGeneration.get() || batchMode) {
+                            isLoading = false;
+                            return;
+                        }
+                        allLoadedRecords.clear();
+                        allLoadedRecords.addAll(firstPage);
+                        recordAdapter.setData(allLoadedRecords);
+                        enrichMissingMetadata(firstPage);
 
-                    // 检查是否还有更多数据
-                    hasMoreData = allLoadedRecords.size() < totalCount;
-                    isLoading = false;
+                        // 检查是否还有更多数据
+                        hasMoreData = allLoadedRecords.size() < totalCount;
+                        isLoading = false;
 
-                    // 显示分页信息
-                    if (totalCount > PAGE_SIZE) {
-                        Toast.makeText(this,
-                            String.format("已加载 %d/%d 条记录", allLoadedRecords.size(), totalCount),
-                            Toast.LENGTH_SHORT).show();
-                    }
+                        // 显示分页信息
+                        if (totalCount > PAGE_SIZE) {
+                            Toast.makeText(this,
+                                String.format("已加载 %d/%d 条记录", allLoadedRecords.size(), totalCount),
+                                Toast.LENGTH_SHORT).show();
+                        }
+                    });
                 });
-            }).start();
+            } catch (java.util.concurrent.RejectedExecutionException e) {
+                isLoading = false;
+            }
         }
+    }
+
+    /** 对缺少本地耗材信息的历史记录，后台按 RFID 补查一次；查不到静默忽略。 */
+    private void enrichMissingMetadata(List<AbnormalRecord> records) {
+        if (records == null || records.isEmpty() || lookupExecutor.isShutdown()) return;
+        Set<String> missing = new LinkedHashSet<>();
+        for (AbnormalRecord r : records) {
+            if (r == null || r.rfid == null || r.rfid.trim().isEmpty()) continue;
+            if (AbnormalRecordAdapter.extractLocalMeta(r) == null) {
+                missing.add(r.rfid.trim());
+                if (missing.size() >= 500) break;
+            }
+        }
+        if (missing.isEmpty()) return;
+        String[] tags = missing.toArray(new String[0]);
+        try {
+            lookupExecutor.execute(() -> {
+                try {
+                    StockApiClient.BatchResult br = stockApi.queryByBarcodes(tags);
+                    if (br != null && !br.items.isEmpty()) {
+                        runOnUiThread(() -> {
+                            if (!isFinishing() && !isDestroyed()) {
+                                recordAdapter.updateMetadata(br.items);
+                            }
+                        });
+                    }
+                } catch (Exception ignore) {}
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignore) {}
     }
 
     @Override
@@ -240,5 +303,7 @@ public class AbnormalRecordListActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         if (repo != null) repo.stopObserving(onRecordsChanged);
+        dbExecutor.shutdownNow();
+        lookupExecutor.shutdownNow();
     }
 }

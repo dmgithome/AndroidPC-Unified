@@ -331,7 +331,7 @@ public class RfidMonitorService extends Service {
                         rec.action = AbnormalRecord.ActionGuess.TAKE;
                         rec.errorType = AbnormalRecord.ErrorType.TAKELIST_EVENT;
                         rec.title = "未取用";
-                        rec.detailJson = buildRecordDetail(bc, silentOnly, br.inStock.size(), filtered.suppressedTags.size());
+                        rec.detailJson = buildRecordDetail(bc, br.items.get(bc), silentOnly, br.inStock.size(), filtered.suppressedTags.size());
                         rec.unread = true;
                         logRepo.add(rec);
                     }
@@ -362,11 +362,20 @@ public class RfidMonitorService extends Service {
         }
     }
 
-    private static String buildRecordDetail(String rfid, boolean silentOnly, int batchInStockCount, int suppressedCount) {
+    private static String buildRecordDetail(String rfid, StockApiClient.ConsumableMeta meta,
+                                            boolean silentOnly, int batchInStockCount, int suppressedCount) {
         try {
             org.json.JSONObject o = new org.json.JSONObject();
             o.put("rfid", rfid);
             o.put("status", "inStock");
+            if (meta != null) {
+                if (!meta.name.isEmpty()) o.put("name", meta.name);
+                if (!meta.spec.isEmpty()) o.put("spec", meta.spec);
+                if (!meta.code.isEmpty()) o.put("code", meta.code);
+                if (!meta.manufacturer.isEmpty()) o.put("manufacturer", meta.manufacturer);
+                if (!meta.unit.isEmpty()) o.put("unit", meta.unit);
+                if (!meta.batch.isEmpty()) o.put("batch", meta.batch);
+            }
             o.put("silentRecordOnly", silentOnly);
             o.put("batchInStockCount", batchInStockCount);
             if (suppressedCount > 0) o.put("cooldownSuppressedCount", suppressedCount);

@@ -30,10 +30,12 @@ public class LocalAudioPlayer {
             return;
         }
         final int vol = Math.max(0, Math.min(100, alertSettings.getSoundVolumePercent()));
-        if (vol == 0) {
+        if (vol == 0 || executor.isShutdown()) {
             return;
         }
-        executor.execute(() -> playToneSync(type, vol));
+        try {
+            executor.execute(() -> playToneSync(type, vol));
+        } catch (java.util.concurrent.RejectedExecutionException ignore) {}
     }
 
     private void playToneSync(AlertType type, int vol) {

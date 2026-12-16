@@ -41,6 +41,13 @@ public class OnlineEventLogger {
     private final Object lock = new Object();
     private final SharedPreferences stateSp;
     private final HeartbeatAlertManager alert;
+    private final java.util.concurrent.ScheduledExecutorService alertDelayScheduler =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "offline-alert-delay");
+                t.setDaemon(true);
+                return t;
+            });
+    private java.util.concurrent.ScheduledFuture<?> pendingDelayCheck;
 
     private OnlineEventLogger(Context app) {
         this.app = app;
@@ -117,15 +124,30 @@ public class OnlineEventLogger {
 
         long since = stateSp.getLong("offline_since_ms", 0L);
         boolean active;
+        long remainingDelayMs = 0L;
         if (anyOff) {
             if (since == 0L) {
                 since = now;
                 stateSp.edit().putLong("offline_since_ms", since).apply();
             }
-            active = notMuted && (now - since) >= (delaySec * 1000L);
+            long delayMs = delaySec * 1000L;
+            long elapsed = Math.max(0L, now - since);
+            active = notMuted && elapsed >= delayMs;
+            if (notMuted && elapsed < delayMs) {
+                remainingDelayMs = delayMs - elapsed;
+            }
         } else {
             if (since != 0L) stateSp.edit().putLong("offline_since_ms", 0L).apply();
             active = false;
+        }
+
+        if (pendingDelayCheck != null) {
+            pendingDelayCheck.cancel(false);
+            pendingDelayCheck = null;
+        }
+        if (remainingDelayMs > 0L) {
+            pendingDelayCheck = alertDelayScheduler.schedule(
+                    this::refreshAlert, remainingDelayMs + 50L, java.util.concurrent.TimeUnit.MILLISECONDS);
         }
 
         // 将激活态写入，供横幅与其他组件读取
