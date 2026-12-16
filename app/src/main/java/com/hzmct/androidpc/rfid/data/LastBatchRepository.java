@@ -22,8 +22,10 @@ public class LastBatchRepository {
 
     public static class LastBatch {
         public long timestamp;
-        public List<String> take = new ArrayList<>();
-        public List<String> ret = new ArrayList<>();
+        public List<String> inStock = new ArrayList<>();    // 在库/未取用（inStockList）
+        public List<String> taken = new ArrayList<>();      // 已取用（takenList）
+        public List<String> take = new ArrayList<>();       // 兼容旧字段：已取用
+        public List<String> ret = new ArrayList<>();        // 兼容旧字段：在库/未取用
         public List<String> notInStock = new ArrayList<>();
         public List<String> error = new ArrayList<>();
         public String raw;
@@ -38,9 +40,13 @@ public class LastBatchRepository {
     public void save(LastBatch lb) {
         try {
             JSONObject o = new JSONObject();
+            List<String> inStockList = !lb.inStock.isEmpty() ? lb.inStock : lb.ret;
+            List<String> takenList = !lb.taken.isEmpty() ? lb.taken : lb.take;
             o.put("timestamp", lb.timestamp);
-            o.put("takeList", new JSONArray(lb.take));
-            o.put("returnList", new JSONArray(lb.ret));
+            o.put("inStockList", new JSONArray(inStockList));
+            o.put("takenList", new JSONArray(takenList));
+            o.put("takeList", new JSONArray(takenList));
+            o.put("returnList", new JSONArray(inStockList));
             o.put("notInStockData", new JSONArray(lb.notInStock));
             o.put("errorData", new JSONArray(lb.error));
             o.put("raw", lb.raw == null ? "" : lb.raw);
@@ -77,6 +83,8 @@ public class LastBatchRepository {
             lb.timestamp = o.optLong("timestamp", 0);
             lb.take = toList(o.optJSONArray("takeList"));
             lb.ret = toList(o.optJSONArray("returnList"));
+            lb.inStock = o.has("inStockList") ? toList(o.optJSONArray("inStockList")) : new ArrayList<>(lb.ret);
+            lb.taken = o.has("takenList") ? toList(o.optJSONArray("takenList")) : new ArrayList<>(lb.take);
             lb.notInStock = toList(o.optJSONArray("notInStockData"));
             lb.error = toList(o.optJSONArray("errorData"));
             lb.raw = o.optString("raw", "");

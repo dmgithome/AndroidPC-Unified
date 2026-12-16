@@ -1,3 +1,3 @@
 <resources>
-    <string name="installed_release_notes">通道门按本批 RFID 查询库存状态，无需登录。\n操作员超时退出后仍可查询。原有操作权限及设备配置不变。\n请先确认后台已支持门禁状态查询，再安装此版本。</string>
+    <string name="installed_release_notes">新增 RFID 静默记录模式（仅记录未取用异常、不触发声光报警）与按院内码短时冷却去重（默认 30 秒，可配置）。\n修复未取用 GPO1 脉冲并发丢失、杂标签拖垮整批查询、最近批次列表语义写反、异常列表实时刷新与 MQTT/状态中心并发隐患。\n保留原有网络、设备绑定与业务配置。</string>
 </resources>

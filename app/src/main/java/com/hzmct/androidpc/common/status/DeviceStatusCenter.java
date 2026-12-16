@@ -38,7 +38,7 @@ public class DeviceStatusCenter {
         @Override public void onReceive(Context context, Intent intent) { notifyChanged(); }
     };
 
-    private Listener listener;
+    private final java.util.Set<Listener> listeners = new java.util.concurrent.CopyOnWriteArraySet<>();
 
     private static volatile DeviceStatusCenter instance;
     public static DeviceStatusCenter get(Context ctx) {
@@ -67,18 +67,22 @@ public class DeviceStatusCenter {
     }
 
     public void register(Listener l) {
-        this.listener = l;
-        // 首次立即派发一次
-        notifyChanged();
+        if (l == null) return;
+        listeners.add(l);
+        // 首次立即向新监听器派发一次快照
+        try { l.onStatus(snapshot()); } catch (Throwable ignore) {}
     }
 
     public void unregister(Listener l) {
-        if (this.listener == l) this.listener = null;
+        if (l != null) listeners.remove(l);
     }
 
     private void notifyChanged() {
-        Listener l = this.listener;
-        if (l != null) l.onStatus(snapshot());
+        if (listeners.isEmpty()) return;
+        DeviceStatus current = snapshot();
+        for (Listener l : listeners) {
+            try { l.onStatus(current); } catch (Throwable ignore) {}
+        }
     }
 
     public DeviceStatus snapshot() {

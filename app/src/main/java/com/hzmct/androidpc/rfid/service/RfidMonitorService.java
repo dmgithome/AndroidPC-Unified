@@ -23,6 +23,7 @@ import com.hzmct.androidpc.rfid.core.RfidBatchCollector;
 import com.hzmct.androidpc.rfid.core.TagInfo;
 import com.hzmct.androidpc.rfid.core.GpoController;
 import com.hzmct.androidpc.rfid.core.LocalAudioPlayer;
+import com.hzmct.androidpc.rfid.core.UnclaimedAlertDeduplicator;
 import com.hzmct.androidpc.rfid.data.AbnormalLogRepository;
 import com.hzmct.androidpc.rfid.data.AbnormalRecord;
 import com.hzmct.androidpc.rfid.network.StockApiClient;
@@ -67,6 +68,7 @@ public class RfidMonitorService extends Service {
     private AbnormalLogRepository logRepo;
     private StockApiClient stockApi;
     private LastBatchRepository lastBatchRepo;
+    private final UnclaimedAlertDeduplicator alertDeduplicator = new UnclaimedAlertDeduplicator();
     private ScheduledExecutorService pingScheduler;
     private ScheduledFuture<?> heartbeat;
     private android.content.BroadcastReceiver settingsReceiver;
@@ -171,10 +173,12 @@ public class RfidMonitorService extends Service {
 
     private void releaseReader() {
         MiniRfidClient previous = rfidClient;
+        GpoController previousGpo = gpoController;
         rfidClient = null;
         gpoController = null;
         connecting = false;
         probing = false;
+        if (previousGpo != null) previousGpo.cancel();
         if (previous != null) previous.disconnect();
     }
 
@@ -293,40 +297,59 @@ public class RfidMonitorService extends Service {
         }
         if (!monitoringAddress(address)) return;
         try {
+            if (!br.invalidTags.isEmpty()) {
+                AppLog.w(TAG, "本批剥离不合规杂标签 " + br.invalidTags.size() + " 个，未影响其余标签查询");
+            }
             // 新业务逻辑：
-            // 1. 有任意耗材在 inStockList（在库/未取用）→ GPO1 脉冲，记录"未取用"
-            // 2. 所有耗材都在 takenList（已取用）→ GPO2 脉冲（归还），不记录
-            // 3. 其他情况（notInStock/consumed/usedReturn）不做处理
+            // 1. 有任意耗材在 inStockList（在库/未取用）：按院内码短时冷却去重；
+            //    若存在冷却期外的新未取用标签，则记录"未取用"，非静默模式时触发 GPO1 脉冲和本机警示音。
+            // 2. 所有耗材都在 takenList（已取用）：非静默模式时触发 GPO2 脉冲（归还）与提示音，不记录异常。
+            // 3. 其他情况（notInStock/consumed/usedReturn）不做处理。
+            boolean silentOnly = settings.isSilentRecordOnly();
             StockResult.Action action = br.action();
             if (action == StockResult.Action.TAKE) {
-                // 有任意在库（未取用）→ GPO1 脉冲
-                output.pulse(1, settings.getGpo1PulseMs());
-                audio.play(LocalAudioPlayer.AlertType.TAKE);
+                int cooldownSec = settings.getAlertCooldownSec();
+                UnclaimedAlertDeduplicator.FilterResult filtered = alertDeduplicator.filterAndRecord(
+                        br.inStock, SystemClock.elapsedRealtime(), cooldownSec);
+                if (!filtered.hasFresh()) {
+                    AppLog.i(TAG, "未取用标签均在冷却期内(" + cooldownSec + "s)，抑制重复报警与记录: count=" + filtered.suppressedTags.size());
+                } else {
+                    if (silentOnly) {
+                        AppLog.i(TAG, "静默记录模式已开启，仅记录未取用异常不触发声光报警: count=" + filtered.freshTags.size());
+                    } else {
+                        output.pulse(1, settings.getGpo1PulseMs());
+                        audio.play(LocalAudioPlayer.AlertType.TAKE);
+                    }
 
-                // 仅记录 inStockList 中的为"未取用"
-                long nowTs = System.currentTimeMillis();
-                for (String bc : br.inStock) {
-                    AbnormalRecord rec = new AbnormalRecord();
-                    rec.batchId = batchId;
-                    rec.timestamp = nowTs;
-                    rec.rfid = bc;
-                    rec.action = AbnormalRecord.ActionGuess.TAKE;
-                    rec.errorType = AbnormalRecord.ErrorType.TAKELIST_EVENT;
-                    rec.title = "未取用";
-                    rec.detailJson = br.rawJson;
-                    rec.unread = true;
-                    logRepo.add(rec);
+                    // 仅记录冷却期外的 inStockList 标签为"未取用"，精简每条 detailJson 避免重复存整批 JSON
+                    long nowTs = System.currentTimeMillis();
+                    for (String bc : filtered.freshTags) {
+                        AbnormalRecord rec = new AbnormalRecord();
+                        rec.batchId = batchId;
+                        rec.timestamp = nowTs;
+                        rec.rfid = bc;
+                        rec.action = AbnormalRecord.ActionGuess.TAKE;
+                        rec.errorType = AbnormalRecord.ErrorType.TAKELIST_EVENT;
+                        rec.title = "未取用";
+                        rec.detailJson = buildRecordDetail(bc, silentOnly, br.inStock.size(), filtered.suppressedTags.size());
+                        rec.unread = true;
+                        logRepo.add(rec);
+                    }
                 }
             } else if (action == StockResult.Action.RETURN) {
-                // 都已取用 → GPO2 脉冲（归还），不记录
-                output.pulse(2, settings.getGpo2PulseMs());
-                audio.play(LocalAudioPlayer.AlertType.RETURN);
+                // 都已取用 → 非静默模式时 GPO2 脉冲（归还），不记录
+                if (!silentOnly) {
+                    output.pulse(2, settings.getGpo2PulseMs());
+                    audio.play(LocalAudioPlayer.AlertType.RETURN);
+                }
             }
             // 其他情况（notInStock/consumed/usedReturn）不做处理
 
-            // 保存最近批次分组，供管理页展示
+            // 保存最近批次分组，供管理页展示（inStock=未取用/在库，taken=已取用）
             LastBatchRepository.LastBatch lb = new LastBatchRepository.LastBatch();
             lb.timestamp = System.currentTimeMillis();
+            lb.inStock.addAll(br.inStock);
+            lb.taken.addAll(br.taken);
             lb.take.addAll(br.taken);
             lb.ret.addAll(br.inStock);
             lb.notInStock.addAll(br.notInStock);
@@ -339,11 +362,25 @@ public class RfidMonitorService extends Service {
         }
     }
 
+    private static String buildRecordDetail(String rfid, boolean silentOnly, int batchInStockCount, int suppressedCount) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("rfid", rfid);
+            o.put("status", "inStock");
+            o.put("silentRecordOnly", silentOnly);
+            o.put("batchInStockCount", batchInStockCount);
+            if (suppressedCount > 0) o.put("cooldownSuppressedCount", suppressedCount);
+            return o.toString();
+        } catch (Exception ignore) {
+            return "{\"rfid\":\"" + rfid + "\",\"status\":\"inStock\"}";
+        }
+    }
+
     private long nextBatchId() {
         android.content.SharedPreferences sp = getSharedPreferences("rfid_batch", MODE_PRIVATE);
         long id = sp.getLong("last_id", 1000L);
         long next = id + 1;
-        sp.edit().putLong("last_id", next).apply();
+        sp.edit().putLong("last_id", next).commit();
         return next;
     }
 
@@ -369,6 +406,8 @@ public class RfidMonitorService extends Service {
         destroyed = true;
         super.onDestroy();
         try { if (worker != null) worker.shutdownNow(); } catch (Exception ignored) {}
+        try { if (audio != null) audio.release(); } catch (Exception ignored) {}
+        alertDeduplicator.clear();
         releaseReader();
         main.removeCallbacksAndMessages(null);
         events.resetRfidObservation();

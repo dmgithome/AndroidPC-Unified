@@ -42,12 +42,16 @@ public class AbnormalRecordListActivity extends AppCompatActivity {
     private boolean isLoading = false;
     private boolean hasMoreData = true;
     private List<AbnormalRecord> allLoadedRecords = new ArrayList<>();
+    private final Runnable onRecordsChanged = () -> runOnUiThread(() -> {
+        if (!isFinishing() && !isDestroyed()) resetAndRefresh();
+    });
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_abnormal_records);
         repo = new AbnormalLogRepository(this);
+        repo.observeChanges(onRecordsChanged);
 
         RecyclerView rv = findViewById(R.id.rv_records);
         Button btn = findViewById(R.id.btn_mark_all_read);
@@ -106,6 +110,10 @@ public class AbnormalRecordListActivity extends AppCompatActivity {
         rg.setOnCheckedChangeListener((group, checkedId) -> {
             batchMode = checkedId == R.id.rb_batch;
             cbOnlyUnread.setEnabled(batchMode);
+            if (!batchMode && cbOnlyUnread.isChecked()) {
+                onlyUnread = false;
+                cbOnlyUnread.setChecked(false);
+            }
             if (batchMode) {
                 rv.setLayoutManager(new GridLayoutManager(this, spanVal));
                 rv.setAdapter(batchAdapter);
@@ -148,6 +156,7 @@ public class AbnormalRecordListActivity extends AppCompatActivity {
             List<AbnormalRecord> newRecords = repo.listPaged(currentPage, PAGE_SIZE);
 
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || batchMode) return;
                 if (newRecords.isEmpty()) {
                     hasMoreData = false;
                 } else {
@@ -161,28 +170,35 @@ public class AbnormalRecordListActivity extends AppCompatActivity {
 
     private void refresh() {
         if (batchMode) {
-            // 批次模式：一次性加载所有数据并聚合
-            List<AbnormalRecord> records = repo.listAll();
-            List<com.hzmct.androidpc.rfid.data.AbnormalBatch> batches = com.hzmct.androidpc.rfid.data.BatchAggregator.group(records);
-            if (onlyUnread) {
-                List<com.hzmct.androidpc.rfid.data.AbnormalBatch> filtered = new ArrayList<>();
-                for (com.hzmct.androidpc.rfid.data.AbnormalBatch b : batches) if (b.unreadCount > 0) filtered.add(b);
-                batches = filtered;
-            }
-            batchAdapter.setData(batches);
+            final boolean filterUnread = onlyUnread;
+            new Thread(() -> {
+                List<AbnormalRecord> records = repo.listAll();
+                List<com.hzmct.androidpc.rfid.data.AbnormalBatch> batches = com.hzmct.androidpc.rfid.data.BatchAggregator.group(records);
+                if (filterUnread) {
+                    List<com.hzmct.androidpc.rfid.data.AbnormalBatch> filtered = new ArrayList<>();
+                    for (com.hzmct.androidpc.rfid.data.AbnormalBatch b : batches) if (b.unreadCount > 0) filtered.add(b);
+                    batches = filtered;
+                }
+                final List<com.hzmct.androidpc.rfid.data.AbnormalBatch> finalBatches = batches;
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed() || !batchMode) return;
+                    batchAdapter.setData(finalBatches);
+                });
+            }).start();
         } else {
             // 记录模式：分页加载
             isLoading = true;
             new Thread(() -> {
                 List<AbnormalRecord> firstPage = repo.listPaged(0, PAGE_SIZE);
+                int totalCount = repo.getTotalCount();
 
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed() || batchMode) return;
                     allLoadedRecords.clear();
                     allLoadedRecords.addAll(firstPage);
                     recordAdapter.setData(allLoadedRecords);
 
                     // 检查是否还有更多数据
-                    int totalCount = repo.getTotalCount();
                     hasMoreData = allLoadedRecords.size() < totalCount;
                     isLoading = false;
 
@@ -218,5 +234,11 @@ public class AbnormalRecordListActivity extends AppCompatActivity {
         super.onResume();
         // 从数据管理页面返回后刷新列表
         resetAndRefresh();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (repo != null) repo.stopObserving(onRecordsChanged);
     }
 }

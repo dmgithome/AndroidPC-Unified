@@ -30,8 +30,10 @@ public class RfidSettingsActivity extends AppCompatActivity {
         EditText etAnt = findViewById(R.id.et_antenna);
         EditText etG1 = findViewById(R.id.et_gpo1);
         EditText etG2 = findViewById(R.id.et_gpo2);
+        EditText etCooldown = findViewById(R.id.et_alert_cooldown);
         CompoundButton swBoot = findViewById(R.id.sw_autoboot);
         CompoundButton swEnable = findViewById(R.id.sw_enable);
+        CompoundButton swSilent = findViewById(R.id.sw_silent_record);
         Button btnSave = findViewById(R.id.btn_save);
         Button btnStart = findViewById(R.id.btn_start);
         Button btnStop = findViewById(R.id.btn_stop);
@@ -50,8 +52,14 @@ public class RfidSettingsActivity extends AppCompatActivity {
         etAnt.setText(String.valueOf(settings.getAntennaMask()));
         etG1.setText(String.valueOf(settings.getGpo1PulseMs()));
         etG2.setText(String.valueOf(settings.getGpo2PulseMs()));
+        etCooldown.setText(String.valueOf(settings.getAlertCooldownSec()));
         swBoot.setChecked(settings.isAutostartOnBoot());
         swEnable.setChecked(settings.isMonitorEnabled());
+        swSilent.setChecked(settings.isSilentRecordOnly());
+        swSilent.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            settings.setSilentRecordOnly(isChecked);
+            Toast.makeText(this, isChecked ? "已开启静默记录模式（仅记录，不响报警）" : "已关闭静默记录模式（恢复声光报警）", Toast.LENGTH_SHORT).show();
+        });
 
         btnSave.setOnClickListener(v -> {
             settings.setDeviceIp(etIp.getText().toString().trim());
@@ -59,8 +67,11 @@ public class RfidSettingsActivity extends AppCompatActivity {
             try { settings.setAntennaMask(Integer.parseInt(etAnt.getText().toString().trim())); } catch (Exception ignored) {}
             try { settings.setGpo1PulseMs(Integer.parseInt(etG1.getText().toString().trim())); } catch (Exception ignored) {}
             try { settings.setGpo2PulseMs(Integer.parseInt(etG2.getText().toString().trim())); } catch (Exception ignored) {}
+            try { settings.setAlertCooldownSec(Integer.parseInt(etCooldown.getText().toString().trim())); } catch (Exception ignored) {}
+            etCooldown.setText(String.valueOf(settings.getAlertCooldownSec()));
             settings.setAutostartOnBoot(swBoot.isChecked());
             settings.setMonitorEnabled(swEnable.isChecked());
+            settings.setSilentRecordOnly(swSilent.isChecked());
             Intent service = new Intent(this, RfidMonitorService.class);
             if (swEnable.isChecked()) startForegroundService(service);
             else stopService(service);
@@ -109,10 +120,10 @@ public class RfidSettingsActivity extends AppCompatActivity {
             java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.getDefault());
             String ts = lb.timestamp > 0 ? sdf.format(new java.util.Date(lb.timestamp)) : "-";
             tvTime.setText("时间: " + ts);
-            tvTake.setText("取用(takeList): " + join(lb.take));
-            tvReturn.setText("归还(returnList): " + join(lb.ret));
-            tvNot.setText("不在库存(notInStockData): " + join(lb.notInStock));
-            tvError.setText("错误(errorData): " + join(lb.error));
+            tvTake.setText("未取用/在库(inStockList): " + join(lb.inStock));
+            tvReturn.setText("已取用(takenList): " + join(lb.taken));
+            tvNot.setText("未入库(notInStockList): " + join(lb.notInStock));
+            tvError.setText("已消耗/退回(consumed/usedReturn): " + join(lb.error));
             tvRaw.setText("原始返回: " + (lb.raw == null ? "" : lb.raw));
         };
 

@@ -58,7 +58,8 @@ public class SimpleMqttClientManager {
     // 允许调用方覆写cleanSession（仅用于控制页，不影响默认配置）
     private Boolean cleanSessionOverride = null;
     
-    // 订阅主题与QoS映射，持久存储用于自动重订阅
+    // 订阅主题与QoS映射，持久存储用于自动重订阅（所有读写统一受 subLock 保护）
+    private final Object subLock = new Object();
     private final Map<String, Integer> subscriptions = new LinkedHashMap<>();
     
     public interface MqttCallback {
@@ -150,20 +151,24 @@ public class SimpleMqttClientManager {
     
     /** 获取订阅表（主题->QoS）快照 */
     public Map<String, Integer> getSubscriptions() {
-        return new LinkedHashMap<>(subscriptions);
+        synchronized (subLock) {
+            return new LinkedHashMap<>(subscriptions);
+        }
     }
 
     /**
      * 移除订阅表中以指定前缀开头的主题（仅从内存表移除，用于避免重连时自动重订阅）
      * 不会对Broker执行unsubscribe。
      */
-    public synchronized void removeSubscriptionsByPrefix(String prefix) {
+    public void removeSubscriptionsByPrefix(String prefix) {
         if (prefix == null || prefix.isEmpty()) return;
-        java.util.Iterator<Map.Entry<String, Integer>> it = subscriptions.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<String, Integer> e = it.next();
-            if (e.getKey() != null && e.getKey().startsWith(prefix)) {
-                it.remove();
+        synchronized (subLock) {
+            java.util.Iterator<Map.Entry<String, Integer>> it = subscriptions.entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<String, Integer> e = it.next();
+                if (e.getKey() != null && e.getKey().startsWith(prefix)) {
+                    it.remove();
+                }
             }
         }
         Log.i(TAG, "Removed subscriptions by prefix: " + prefix);
@@ -206,12 +211,12 @@ public class SimpleMqttClientManager {
      * 生成符合MQTT协议规范的Client ID
      */
     private String generateValidClientId() {
-        // 生成仅由字母数字组成、长度≤23 的 ClientId，避免与 Broker 校验冲突
+        // 生成仅由字母数字组成、长度≤23 的唯一 ClientId，避免多台设备同秒启动发生 Broker 互踢
         long ts = System.currentTimeMillis() / 1000L;
         String s = String.valueOf(ts);
-        // 取后6位时间片，组合 "android" 前缀，确保全字母数字
         String tail = s.substring(Math.max(0, s.length() - 6));
-        String id = "android" + tail; // 例如 android123456
+        String rand = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 6);
+        String id = "android" + tail + rand; // 19 位全字母数字，≤23
         if (id.length() > 23) {
             id = id.substring(0, 23);
         }
@@ -420,7 +425,9 @@ public class SimpleMqttClientManager {
         
         try {
             mqttClient.subscribe(topic, qos);
-            subscriptions.put(topic, qos);
+            synchronized (subLock) {
+                subscriptions.put(topic, qos);
+            }
             persistSubscriptions();
             Log.i(TAG, "Subscribed to topic: " + topic + " (QoS: " + qos + ")");
             // 通知订阅成功
@@ -442,8 +449,10 @@ public class SimpleMqttClientManager {
     private void persistSubscriptions() {
         try {
             JSONObject obj = new JSONObject();
-            for (Map.Entry<String, Integer> e : subscriptions.entrySet()) {
-                obj.put(e.getKey(), e.getValue());
+            synchronized (subLock) {
+                for (Map.Entry<String, Integer> e : subscriptions.entrySet()) {
+                    obj.put(e.getKey(), e.getValue());
+                }
             }
             SharedPreferences sp = SecurePrefs.get(AndroidPCApplication.getContext(), "MqttClientPrefs");
             sp.edit().putString("subscriptions_json", obj.toString()).apply();
@@ -458,16 +467,22 @@ public class SimpleMqttClientManager {
             String json = sp.getString("subscriptions_json", "");
             if (TextUtils.isEmpty(json)) return;
             JSONObject obj = new JSONObject(json);
-            Iterator<String> keys = obj.keys();
-            while (keys.hasNext()) {
-                String topic = keys.next();
-                int qos = obj.optInt(topic, 1);
-                Integer existing = subscriptions.get(topic);
-                if (existing == null || existing != qos) {
-                    subscriptions.put(topic, qos);
-                    if (isConnected && mqttClient != null) {
-                        try { mqttClient.subscribe(topic, qos); } catch (Throwable ignore) {}
+            Map<String, Integer> toSubscribe = new LinkedHashMap<>();
+            synchronized (subLock) {
+                Iterator<String> keys = obj.keys();
+                while (keys.hasNext()) {
+                    String topic = keys.next();
+                    int qos = obj.optInt(topic, 1);
+                    Integer existing = subscriptions.get(topic);
+                    if (existing == null || existing != qos) {
+                        subscriptions.put(topic, qos);
+                        toSubscribe.put(topic, qos);
                     }
+                }
+            }
+            if (isConnected && mqttClient != null) {
+                for (Map.Entry<String, Integer> e : toSubscribe.entrySet()) {
+                    try { mqttClient.subscribe(e.getKey(), e.getValue()); } catch (Throwable ignore) {}
                 }
             }
         } catch (Throwable ignore) {
@@ -490,7 +505,9 @@ public class SimpleMqttClientManager {
         
         try {
             mqttClient.unsubscribe(topic);
-            subscriptions.remove(topic);
+            synchronized (subLock) {
+                subscriptions.remove(topic);
+            }
             persistSubscriptions();
             Log.i(TAG, "Unsubscribed from topic: " + topic);
             // 通知取消订阅成功
@@ -512,12 +529,16 @@ public class SimpleMqttClientManager {
      * 重新订阅之前的主题
      */
     private void resubscribeTopics() {
-        if (subscriptions.isEmpty()) {
-            return;
+        Map<String, Integer> snapshot;
+        synchronized (subLock) {
+            if (subscriptions.isEmpty()) {
+                return;
+            }
+            snapshot = new LinkedHashMap<>(subscriptions);
         }
-        
-        Log.i(TAG, "Resubscribing to " + subscriptions.size() + " topics");
-        for (Map.Entry<String, Integer> entry : subscriptions.entrySet()) {
+
+        Log.i(TAG, "Resubscribing to " + snapshot.size() + " topics");
+        for (Map.Entry<String, Integer> entry : snapshot.entrySet()) {
             String topic = entry.getKey();
             int qos = entry.getValue();
             try {

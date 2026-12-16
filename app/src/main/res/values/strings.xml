@@ -393,8 +393,10 @@
     <string name="rfid_antenna_hint">天线使能(1/2/3)</string>
     <string name="rfid_gpo1_pulse_hint">GPO1脉冲(ms)</string>
     <string name="rfid_gpo2_pulse_hint">GPO2脉冲(ms)</string>
+    <string name="rfid_alert_cooldown_hint">重复报警冷却(秒，0关闭，默认30)</string>
     <string name="rfid_autoboot_label">开机自启</string>
     <string name="rfid_enable_monitor_label">启用监控</string>
+    <string name="rfid_silent_record_label">静默记录模式（仅记录未取用，不响声光报警）</string>
     <string name="rfid_start_service">启动服务</string>
     <string name="rfid_stop_service">停止服务</string>
     <string name="rfid_test_gpo1_pulse">测试GPO1脉冲</string>
@@ -402,10 +404,10 @@
     <string name="rfid_recent_batch_title">最近批次结果</string>
     <string name="rfid_refresh_results">刷新结果</string>
     <string name="rfid_time_label">时间: -</string>
-    <string name="rfid_take_list">取用(takeList):</string>
-    <string name="rfid_return_list">归还(returnList):</string>
-    <string name="rfid_not_in_stock">不在库存(notInStockData):</string>
-    <string name="rfid_error_list">错误(errorData):</string>
+    <string name="rfid_take_list">未取用/在库(inStockList):</string>
+    <string name="rfid_return_list">已取用(takenList):</string>
+    <string name="rfid_not_in_stock">未入库(notInStockList):</string>
+    <string name="rfid_error_list">已消耗/退回(consumed/usedReturn):</string>
     <string name="rfid_raw_response">原始返回:</string>
 
     <!-- MQTT 统一客户端页 -->

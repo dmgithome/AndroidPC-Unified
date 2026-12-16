@@ -113,7 +113,7 @@ public class AndroidPCApplication extends Application {
     private void initializeLogging() {
         try {
             LogUtils.init(this); // 初始化LogUtils
-            LogUtils.setLogLevel(LogUtils.V); // 日志过滤级别
+            LogUtils.setLogLevel(com.hzmct.androidpc.BuildConfig.DEBUG ? LogUtils.V : LogUtils.I); // Release 降噪减少写盘
             LogUtils.enableFileLog(true); // 启用文件日志
             AppLog.i(TAG, "Logging system initialized");
         } catch (Exception e) {

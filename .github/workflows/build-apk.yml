@@ -118,6 +118,7 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
+          ./gradlew testDebugUnitTest --no-daemon
           if [ "$BUILD_TYPE" != "debug" ]; then
             if [ "${{ steps.sign.outputs.signed }}" != "true" ] || [ -z "$UPDATE_PUBLIC_KEY" ]; then
               echo "::error::正式构建必须配置 Release 签名和更新公钥，调试请手动选择 debug"

@@ -30,6 +30,7 @@ public class MiniRfidClient {
 
     private final GClient client;
     private final Handler mainHandler;
+    private final Object synLock = new Object();
 
     private volatile boolean isConnected = false;
     private volatile boolean isReading = false;
@@ -117,7 +118,9 @@ public class MiniRfidClient {
             try {
                 if (isReading) {
                     MsgBaseStop stop = new MsgBaseStop();
-                    client.sendSynMsg(stop);
+                    synchronized (synLock) {
+                        client.sendSynMsg(stop);
+                    }
                     isReading = false;
                 }
                 client.close();
@@ -150,7 +153,9 @@ public class MiniRfidClient {
                 MsgBaseInventoryEpc msg = new MsgBaseInventoryEpc();
                 msg.setAntennaEnable((long) antennaEnable);
                 msg.setInventoryMode(EnumG.InventoryMode_Inventory);
-                client.sendSynMsg(msg);
+                synchronized (synLock) {
+                    client.sendSynMsg(msg);
+                }
                 boolean ok = msg.getRtCode() == 0;
                 isReading = ok;
                 if (callback != null) {
@@ -178,7 +183,9 @@ public class MiniRfidClient {
         new Thread(() -> {
             try {
                 MsgBaseStop msg = new MsgBaseStop();
-                client.sendSynMsg(msg);
+                synchronized (synLock) {
+                    client.sendSynMsg(msg);
+                }
                 boolean ok = msg.getRtCode() == 0;
                 isReading = !ok;
                 if (callback != null) {
@@ -201,7 +208,9 @@ public class MiniRfidClient {
         if (!isConnected) return false;
         try {
             MsgAppGetGpiState msg = new MsgAppGetGpiState();
-            client.sendSynMsg(msg);
+            synchronized (synLock) {
+                client.sendSynMsg(msg);
+            }
             return msg.getRtCode() == 0;
         } catch (Exception e) {
             Log.w(TAG, "ping failed", e);
@@ -232,7 +241,9 @@ public class MiniRfidClient {
                     case 3: msg.setGpo3(state); break;
                     case 4: msg.setGpo4(state); break;
                 }
-                client.sendSynMsg(msg);
+                synchronized (synLock) {
+                    client.sendSynMsg(msg);
+                }
                 boolean ok = msg.getRtCode() == 0;
                 if (callback != null) {
                     mainHandler.post(() -> {
@@ -256,7 +267,9 @@ public class MiniRfidClient {
         new Thread(() -> {
             try {
                 MsgAppGetGpiState msg = new MsgAppGetGpiState();
-                client.sendSynMsg(msg);
+                synchronized (synLock) {
+                    client.sendSynMsg(msg);
+                }
                 boolean ok = msg.getRtCode() == 0;
                 if (callback != null) {
                     mainHandler.post(() -> {

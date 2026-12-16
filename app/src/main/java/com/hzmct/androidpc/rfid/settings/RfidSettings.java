@@ -13,6 +13,9 @@ public class RfidSettings {
     private static final String KEY_GPO2_MS = "rfid_gpo2_pulse_ms";
     private static final String KEY_AUTOSTART = "rfid_autostart_on_boot";
     private static final String KEY_MONITOR_ENABLED = "rfid_monitor_enabled";
+    private static final String KEY_SILENT_RECORD_ONLY = "rfid_silent_record_only";
+    private static final String KEY_ALERT_COOLDOWN_SEC = "rfid_alert_cooldown_sec";
+    public static final int DEFAULT_ALERT_COOLDOWN_SEC = 30;
 
     private final SharedPreferences sp;
 
@@ -55,6 +58,18 @@ public class RfidSettings {
 
     public boolean isMonitorEnabled() { return sp.getBoolean(KEY_MONITOR_ENABLED, true); }
     public void setMonitorEnabled(boolean on) { sp.edit().putBoolean(KEY_MONITOR_ENABLED, on).apply(); }
+
+    /** 静默记录模式：为 true 时照常记录未取用异常，但不触发 GPO1/GPO2 脉冲与本机报警提示音。 */
+    public boolean isSilentRecordOnly() { return sp.getBoolean(KEY_SILENT_RECORD_ONLY, false); }
+    public void setSilentRecordOnly(boolean on) { sp.edit().putBoolean(KEY_SILENT_RECORD_ONLY, on).apply(); }
+
+    /** 同一院内码未取用重复报警冷却秒数（0 表示关闭冷却，默认 30 秒）。 */
+    public int getAlertCooldownSec() {
+        return clamp(sp.getInt(KEY_ALERT_COOLDOWN_SEC, DEFAULT_ALERT_COOLDOWN_SEC), 0, 3600);
+    }
+    public void setAlertCooldownSec(int sec) {
+        sp.edit().putInt(KEY_ALERT_COOLDOWN_SEC, clamp(sec, 0, 3600)).apply();
+    }
 
     private int clamp(int v, int min, int max) { return Math.max(min, Math.min(max, v)); }
 }

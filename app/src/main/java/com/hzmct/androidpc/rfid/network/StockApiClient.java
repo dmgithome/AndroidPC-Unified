@@ -54,29 +54,58 @@ public class StockApiClient {
     public BatchResult queryByBarcodes(String[] barcodes) throws IOException, JSONException {
         String url = netCfg.getFullApiUrl(API);
         Set<String> requested = new LinkedHashSet<>();
+        Set<String> invalid = new LinkedHashSet<>();
         if (barcodes != null) {
             for (String barcode : barcodes) {
-                if (barcode != null && !barcode.isEmpty()) requested.add(EpcFormatter.normalizeOnReceive(barcode));
+                if (barcode == null || barcode.isEmpty()) continue;
+                String normalized = EpcFormatter.normalizeOnReceive(barcode);
+                if (isValidGateTag(normalized)) {
+                    requested.add(normalized);
+                } else if (normalized != null && !normalized.isEmpty()) {
+                    invalid.add(normalized);
+                }
             }
         }
-        if (requested.isEmpty()) throw new IOException("本批没有有效 RFID");
-        if (requested.size() <= MAX_BATCH) return queryPage(url, requested);
+        if (requested.isEmpty()) {
+            if (!invalid.isEmpty()) {
+                BatchResult empty = new BatchResult("{\"status\":200,\"data\":{\"takenList\":[],\"inStockList\":[],\"notInStockList\":[],\"consumedList\":[],\"usedReturnList\":[]}}");
+                empty.invalidTags.addAll(invalid);
+                return empty;
+            }
+            throw new IOException("本批没有有效 RFID");
+        }
+        BatchResult result;
+        if (requested.size() <= MAX_BATCH) {
+            result = queryPage(url, requested);
+        } else {
+            // 大批次全部校验完成后再作一次判断，任一分段失败时不使用部分结果。
+            List<String> tags = new ArrayList<>(requested);
+            JSONObject merged = new JSONObject();
+            for (String group : GROUPS) merged.put(group, new JSONArray());
+            for (int start = 0; start < tags.size(); start += MAX_BATCH) {
+                int end = Math.min(tags.size(), start + MAX_BATCH);
+                BatchResult page = queryPage(url, new LinkedHashSet<>(tags.subList(start, end)));
+                JSONObject groups = new JSONObject(page.rawJson).getJSONObject("data");
+                for (String group : GROUPS) {
+                    JSONArray source = groups.getJSONArray(group);
+                    JSONArray target = merged.getJSONArray(group);
+                    for (int i = 0; i < source.length(); i++) target.put(source.get(i));
+                }
+            }
+            result = parseBatch(new JSONObject().put("status", 200).put("data", merged).toString(), requested);
+        }
+        result.invalidTags.addAll(invalid);
+        return result;
+    }
 
-        // 大批次全部校验完成后再作一次判断，任一分段失败时不使用部分结果。
-        List<String> tags = new ArrayList<>(requested);
-        JSONObject merged = new JSONObject();
-        for (String group : GROUPS) merged.put(group, new JSONArray());
-        for (int start = 0; start < tags.size(); start += MAX_BATCH) {
-            int end = Math.min(tags.size(), start + MAX_BATCH);
-            BatchResult page = queryPage(url, new LinkedHashSet<>(tags.subList(start, end)));
-            JSONObject groups = new JSONObject(page.rawJson).getJSONObject("data");
-            for (String group : GROUPS) {
-                JSONArray source = groups.getJSONArray(group);
-                JSONArray target = merged.getJSONArray(group);
-                for (int i = 0; i < source.length(); i++) target.put(source.get(i));
-            }
+    /** 与服务端 /api/gate/stock-status 校验口径一致：1..255 位可见 ASCII（0x21..0x7E）。 */
+    static boolean isValidGateTag(String tag) {
+        if (tag == null || tag.isEmpty() || tag.length() > 255) return false;
+        for (int i = 0; i < tag.length(); i++) {
+            char c = tag.charAt(i);
+            if (c < '!' || c > '~') return false;
         }
-        return parseBatch(new JSONObject().put("status", 200).put("data", merged).toString(), requested);
+        return true;
     }
 
     private BatchResult queryPage(String url, Set<String> requested) throws IOException, JSONException {
@@ -102,6 +131,7 @@ public class StockApiClient {
         public final java.util.HashSet<String> notInStock = new java.util.HashSet<>();  // 未入库（notInStockList）
         public final java.util.HashSet<String> consumed = new java.util.HashSet<>();    // 已消耗（consumedList）
         public final java.util.HashSet<String> usedReturn = new java.util.HashSet<>();  // 消耗退回（usedReturnList）
+        public final java.util.HashSet<String> invalidTags = new java.util.HashSet<>(); // 端侧剥离的不合规杂标签
         public final String rawJson;
         public BatchResult(String rawJson) { this.rawJson = rawJson; }
         public StockResult.Action action() {

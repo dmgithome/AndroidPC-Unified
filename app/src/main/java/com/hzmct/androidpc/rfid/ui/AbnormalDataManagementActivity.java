@@ -71,7 +71,7 @@ public class AbnormalDataManagementActivity extends AppCompatActivity {
     private void loadSettings() {
         int maxRecords = prefs.getInt(KEY_MAX_RECORDS, 1000);
         int daysToKeep = prefs.getInt(KEY_DAYS_TO_KEEP, 30);
-        boolean autoCleanup = prefs.getBoolean(KEY_AUTO_CLEANUP, true);
+        boolean autoCleanup = prefs.getBoolean(KEY_AUTO_CLEANUP, false);
 
         etMaxRecords.setText(String.valueOf(maxRecords));
         etDaysToKeep.setText(String.valueOf(daysToKeep));

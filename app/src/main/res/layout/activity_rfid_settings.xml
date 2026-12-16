@@ -81,6 +81,20 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="number"
+                android:imeOptions="actionNext"
+                android:maxLines="1" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/rfid_alert_cooldown_hint"
+            style="@style/Widget.AndroidPCV2.TextInputLayout.Filled">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/et_alert_cooldown"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="number"
                 android:imeOptions="actionDone"
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
@@ -117,6 +131,24 @@
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/sw_enable"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="@dimen/uiv2_spacing_8">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/rfid_silent_record_label" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/sw_silent_record"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content" />
         </LinearLayout>
