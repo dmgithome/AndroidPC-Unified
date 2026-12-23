@@ -26,6 +26,7 @@ import com.hzmct.androidpc.rfid.core.LocalAudioPlayer;
 import com.hzmct.androidpc.rfid.core.UnclaimedAlertDeduplicator;
 import com.hzmct.androidpc.rfid.data.AbnormalLogRepository;
 import com.hzmct.androidpc.rfid.data.AbnormalRecord;
+import com.hzmct.androidpc.rfid.network.GateUnclaimedUploader;
 import com.hzmct.androidpc.rfid.network.StockApiClient;
 import com.hzmct.androidpc.rfid.network.model.StockResult;
 import com.hzmct.androidpc.rfid.data.LastBatchRepository;
@@ -39,6 +40,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 后台前台化服务：常驻监听 RFID，按结束标记处理一批 EPC。
@@ -67,6 +69,9 @@ public class RfidMonitorService extends Service {
     private LocalAudioPlayer audio;
     private AbnormalLogRepository logRepo;
     private StockApiClient stockApi;
+    private GateUnclaimedUploader unclaimedUploader;
+    private ScheduledExecutorService uploadScheduler;
+    private final AtomicBoolean uploadRunning = new AtomicBoolean(false);
     private LastBatchRepository lastBatchRepo;
     private final UnclaimedAlertDeduplicator alertDeduplicator = new UnclaimedAlertDeduplicator();
     private ScheduledExecutorService pingScheduler;
@@ -89,6 +94,8 @@ public class RfidMonitorService extends Service {
         audio = new LocalAudioPlayer(this);
         logRepo = new AbnormalLogRepository(this);
         stockApi = new StockApiClient(this);
+        unclaimedUploader = new GateUnclaimedUploader(this, logRepo, settings);
+        uploadScheduler = Executors.newSingleThreadScheduledExecutor();
         lastBatchRepo = new LastBatchRepository(this);
 
         commandReceiver = new android.content.BroadcastReceiver() {
@@ -122,6 +129,7 @@ public class RfidMonitorService extends Service {
         } catch (Throwable t) { AppLog.w(TAG, "registerReceiver(settingsReceiver) failed", t); }
 
         createForeground();
+        uploadScheduler.scheduleWithFixedDelay(this::runUploadDrain, 2, 60, TimeUnit.SECONDS);
         AppLog.i(TAG, "Service created");
     }
 
@@ -335,6 +343,7 @@ public class RfidMonitorService extends Service {
                         rec.unread = true;
                         logRepo.add(rec);
                     }
+                    triggerUploadNow();
                 }
             } else if (action == StockResult.Action.RETURN) {
                 // 都已取用 → 非静默模式时 GPO2 脉冲（归还），不记录
@@ -410,11 +419,27 @@ public class RfidMonitorService extends Service {
         startForeground(NOTIFY_ID, notification);
     }
 
+    private void triggerUploadNow() {
+        if (destroyed || uploadScheduler == null || uploadScheduler.isShutdown()) return;
+        uploadScheduler.execute(this::runUploadDrain);
+    }
+
+    private void runUploadDrain() {
+        if (destroyed || !uploadRunning.compareAndSet(false, true)) return;
+        try {
+            // 每轮最多补传 100 批（10,000 条），避免长时间占用单线程队列。
+            unclaimedUploader.drainPending(100);
+        } finally {
+            uploadRunning.set(false);
+        }
+    }
+
     @Override
     public void onDestroy() {
         destroyed = true;
         super.onDestroy();
         try { if (worker != null) worker.shutdownNow(); } catch (Exception ignored) {}
+        try { if (uploadScheduler != null) uploadScheduler.shutdownNow(); } catch (Exception ignored) {}
         try { if (audio != null) audio.release(); } catch (Exception ignored) {}
         alertDeduplicator.clear();
         releaseReader();

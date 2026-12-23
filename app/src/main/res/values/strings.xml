@@ -397,6 +397,7 @@
     <string name="rfid_autoboot_label">开机自启</string>
     <string name="rfid_enable_monitor_label">启用监控</string>
     <string name="rfid_silent_record_label">静默记录模式（仅记录未取用，不响声光报警）</string>
+    <string name="rfid_gate_device_id_hint">通道门标识（留空自动使用设备ID）</string>
     <string name="rfid_start_service">启动服务</string>
     <string name="rfid_stop_service">停止服务</string>
     <string name="rfid_test_gpo1_pulse">测试GPO1脉冲</string>

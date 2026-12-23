@@ -15,6 +15,7 @@ public class RfidSettings {
     private static final String KEY_MONITOR_ENABLED = "rfid_monitor_enabled";
     private static final String KEY_SILENT_RECORD_ONLY = "rfid_silent_record_only";
     private static final String KEY_ALERT_COOLDOWN_SEC = "rfid_alert_cooldown_sec";
+    private static final String KEY_GATE_DEVICE_ID = "rfid_gate_device_id";
     public static final int DEFAULT_ALERT_COOLDOWN_SEC = 30;
 
     private final SharedPreferences sp;
@@ -69,6 +70,21 @@ public class RfidSettings {
     }
     public void setAlertCooldownSec(int sec) {
         sp.edit().putInt(KEY_ALERT_COOLDOWN_SEC, clamp(sec, 0, 3600)).apply();
+    }
+
+    public String getGateDeviceId() { return sp.getString(KEY_GATE_DEVICE_ID, ""); }
+    public void setGateDeviceId(String id) { sp.edit().putString(KEY_GATE_DEVICE_ID, id == null ? "" : id.trim()).apply(); }
+
+    /** 优先使用手动配置的通道门标识，未配置时回退为系统 ANDROID_ID（与 PDA device_id 口径一致）。 */
+    public String resolveGateDeviceId(Context context) {
+        String configured = getGateDeviceId().trim();
+        if (!configured.isEmpty()) return configured;
+        String androidId = android.provider.Settings.Secure.getString(
+                context.getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);
+        if (androidId == null || androidId.trim().isEmpty()) {
+            throw new IllegalStateException("通道门设备标识为空，请在 RFID 设置中填写通道门标识");
+        }
+        return "gate-" + androidId.trim();
     }
 
     private int clamp(int v, int min, int max) { return Math.max(min, Math.min(max, v)); }

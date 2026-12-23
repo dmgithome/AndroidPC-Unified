@@ -95,7 +95,22 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="number"
+                android:imeOptions="actionNext"
+                android:maxLines="1" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/rfid_gate_device_id_hint"
+            style="@style/Widget.AndroidPCV2.TextInputLayout.Filled">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/et_gate_device_id"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="text"
                 android:imeOptions="actionDone"
+                android:maxLength="128"
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
 

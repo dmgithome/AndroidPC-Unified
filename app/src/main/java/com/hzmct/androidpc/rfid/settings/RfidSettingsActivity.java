@@ -31,6 +31,7 @@ public class RfidSettingsActivity extends AppCompatActivity {
         EditText etG1 = findViewById(R.id.et_gpo1);
         EditText etG2 = findViewById(R.id.et_gpo2);
         EditText etCooldown = findViewById(R.id.et_alert_cooldown);
+        EditText etGateDeviceId = findViewById(R.id.et_gate_device_id);
         CompoundButton swBoot = findViewById(R.id.sw_autoboot);
         CompoundButton swEnable = findViewById(R.id.sw_enable);
         CompoundButton swSilent = findViewById(R.id.sw_silent_record);
@@ -53,6 +54,7 @@ public class RfidSettingsActivity extends AppCompatActivity {
         etG1.setText(String.valueOf(settings.getGpo1PulseMs()));
         etG2.setText(String.valueOf(settings.getGpo2PulseMs()));
         etCooldown.setText(String.valueOf(settings.getAlertCooldownSec()));
+        etGateDeviceId.setText(settings.getGateDeviceId());
         swBoot.setChecked(settings.isAutostartOnBoot());
         swEnable.setChecked(settings.isMonitorEnabled());
         swSilent.setChecked(settings.isSilentRecordOnly());
@@ -69,6 +71,7 @@ public class RfidSettingsActivity extends AppCompatActivity {
             try { settings.setGpo2PulseMs(Integer.parseInt(etG2.getText().toString().trim())); } catch (Exception ignored) {}
             try { settings.setAlertCooldownSec(Integer.parseInt(etCooldown.getText().toString().trim())); } catch (Exception ignored) {}
             etCooldown.setText(String.valueOf(settings.getAlertCooldownSec()));
+            settings.setGateDeviceId(etGateDeviceId.getText().toString().trim());
             settings.setAutostartOnBoot(swBoot.isChecked());
             settings.setMonitorEnabled(swEnable.isChecked());
             settings.setSilentRecordOnly(swSilent.isChecked());

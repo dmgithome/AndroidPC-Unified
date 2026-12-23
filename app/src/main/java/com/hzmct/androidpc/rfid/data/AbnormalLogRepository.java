@@ -53,16 +53,18 @@ public class AbnormalLogRepository {
         }
 
         private Database(Context app) {
-            super(app, "rfid_abnormal.db", null, 1);
+            super(app, "rfid_abnormal.db", null, 2);
             legacy = new File(app.getFilesDir(), "abnormal/records.json");
         }
 
         @Override public void onCreate(SQLiteDatabase db) {
             db.execSQL("CREATE TABLE records (id TEXT PRIMARY KEY NOT NULL, batchId INTEGER NOT NULL, "
                     + "timestamp INTEGER NOT NULL, rfid TEXT, title TEXT, detailJson TEXT, "
-                    + "unread INTEGER NOT NULL, action TEXT NOT NULL, errorType TEXT NOT NULL)");
+                    + "unread INTEGER NOT NULL, action TEXT NOT NULL, errorType TEXT NOT NULL, "
+                    + "uploaded INTEGER NOT NULL DEFAULT 0, uploadedAt INTEGER, lastUploadError TEXT)");
             db.execSQL("CREATE INDEX records_batch ON records(batchId)");
             db.execSQL("CREATE INDEX records_time ON records(timestamp)");
+            db.execSQL("CREATE INDEX records_upload ON records(errorType, uploaded, timestamp)");
             // SQLiteOpenHelper 将首次建表、导入和版本号写入放在同一事务中。
             if (!legacy.exists()) return;
             try {
@@ -87,7 +89,14 @@ public class AbnormalLogRepository {
         }
 
         @Override public void onUpgrade(SQLiteDatabase db, int from, int to) {
-            throw new IllegalStateException("未知的异常记录数据库版本 " + from);
+            if (from == 1 && to == 2) {
+                db.execSQL("ALTER TABLE records ADD COLUMN uploaded INTEGER NOT NULL DEFAULT 0");
+                db.execSQL("ALTER TABLE records ADD COLUMN uploadedAt INTEGER");
+                db.execSQL("ALTER TABLE records ADD COLUMN lastUploadError TEXT");
+                db.execSQL("CREATE INDEX IF NOT EXISTS records_upload ON records(errorType, uploaded, timestamp)");
+                return;
+            }
+            throw new IllegalStateException("未知的异常记录数据库版本 " + from + " -> " + to);
         }
     }
 
@@ -163,6 +172,47 @@ public class AbnormalLogRepository {
     public int getTotalPages(int pageSize) {
         return pageSize > 0 ? (int) Math.ceil((double) getTotalCount() / pageSize) : 0;
     }
+    public List<AbnormalRecord> listPendingUnclaimed(int limit) {
+        if (limit <= 0) return new ArrayList<>();
+        return query(
+                "errorType=? AND uploaded=0 AND (lastUploadError IS NULL OR lastUploadError NOT LIKE 'INVALID_LOCAL:%')",
+                new String[]{AbnormalRecord.ErrorType.TAKELIST_EVENT.name()},
+                String.valueOf(limit));
+    }
+    public int pendingUnclaimedCount() {
+        return (int) DatabaseUtils.queryNumEntries(
+                helper.getReadableDatabase(), TABLE,
+                "errorType=? AND uploaded=0 AND (lastUploadError IS NULL OR lastUploadError NOT LIKE 'INVALID_LOCAL:%')",
+                new String[]{AbnormalRecord.ErrorType.TAKELIST_EVENT.name()});
+    }
+    public void markUploaded(List<String> ids, long uploadedAt) {
+        if (ids == null || ids.isEmpty()) return;
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.beginTransaction();
+        try {
+            ContentValues v = new ContentValues();
+            v.put("uploaded", 1);
+            v.put("uploadedAt", uploadedAt);
+            v.putNull("lastUploadError");
+            for (String id : ids) {
+                db.update(TABLE, v, "id=?", new String[]{id});
+            }
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
+    public void markUploadFailed(List<String> ids, String error) {
+        if (ids == null || ids.isEmpty()) return;
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.beginTransaction();
+        try {
+            ContentValues v = new ContentValues();
+            v.put("lastUploadError", error == null ? "UPLOAD_FAILED" : error);
+            for (String id : ids) {
+                db.update(TABLE, v, "id=?", new String[]{id});
+            }
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
     public int unreadCount() {
         return (int) DatabaseUtils.queryNumEntries(helper.getReadableDatabase(), TABLE, "unread=1");
     }
@@ -193,8 +243,11 @@ public class AbnormalLogRepository {
 
     private int cleanup(SQLiteDatabase db, int maxRecords, int days) {
         long cutoff = System.currentTimeMillis() - Math.max(0, days) * 86400000L;
-        return db.delete(TABLE, "timestamp < ? OR rowid NOT IN (SELECT rowid FROM records ORDER BY "
-                + ORDER + " LIMIT ?)", new String[]{Long.toString(cutoff), Integer.toString(Math.max(0, maxRecords))});
+        // 未上报成功的通道门未取用记录禁止被自动清理丢弃。
+        return db.delete(TABLE,
+                "(uploaded=1 OR errorType!='TAKELIST_EVENT') AND (timestamp < ? OR rowid NOT IN (SELECT rowid FROM records ORDER BY "
+                        + ORDER + " LIMIT ?))",
+                new String[]{Long.toString(cutoff), Integer.toString(Math.max(0, maxRecords))});
     }
 
     public int cleanupOldRecords(CleanupPolicy policy) {
